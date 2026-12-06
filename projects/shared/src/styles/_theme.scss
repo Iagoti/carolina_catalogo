@@ -1,8 +1,8 @@
-:root, :root[data-tema='escuro'] {
+:root[data-tema='escuro'] {
   --bg: #0b0b0b; --surface: #141414; --surface-2: #1c1c1c; --gold: #d4a95a;
   --text: #fff; --muted: #9a9a9a; --border: #2a2a2a; --on-gold: #0b0b0b; --danger: #e5645a;
 }
-:root[data-tema='claro'] {
+:root, :root[data-tema='claro'] {
   --bg: #faf8f4; --surface: #fff; --surface-2: #f2eee6; --gold: #8a6a22;
   --text: #1a1a1a; --muted: #6b6b6b; --border: #e3ddd0; --on-gold: #fff; --danger: #b3382e;
 }

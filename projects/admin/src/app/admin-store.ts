@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { CONFIG_PADRAO, LojaConfig, Product, ProductService } from 'produtos';
+import { CONFIG_PADRAO, LojaConfig, Product, ProductInput, ProductService } from 'produtos';
 
 const ordenar = (l: string[]) => [...new Set(l)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
@@ -16,6 +16,29 @@ export class AdminStore {
   readonly categorias = computed(() =>
     ordenar([...this.config().categorias, ...this.produtos().map((p) => p.categoria)].filter(Boolean)),
   );
+
+  /** Filtros da listagem, preservados ao voltar do formulário. */
+  readonly busca = signal('');
+  readonly filtroCategoria = signal('');
+  readonly filtroStatus = signal<'' | 'ativos' | 'inativos' | 'promocao'>('');
+  readonly pagina = signal(1);
+
+  async salvarProduto(p: ProductInput, fotos?: string[]): Promise<void> {
+    const salvo = await this.service.salvar(p, fotos);
+    this.produtos.update((l) =>
+      l.some((x) => x.id === salvo.id) ? l.map((x) => (x.id === salvo.id ? salvo : x)) : [salvo, ...l],
+    );
+  }
+
+  async definirAtivo(id: string, ativo: boolean): Promise<void> {
+    await this.service.definirAtivo(id, ativo);
+    this.produtos.update((l) => l.map((x) => (x.id === id ? { ...x, ativo } : x)));
+  }
+
+  async excluirProduto(id: string): Promise<void> {
+    await this.service.excluir(id);
+    this.produtos.update((l) => l.filter((x) => x.id !== id));
+  }
 
   carregar(): Promise<void> {
     return (this.carga ??= this.recarregar());

@@ -4,7 +4,7 @@ export type Tema = 'escuro' | 'claro';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  readonly tema = signal<Tema>((localStorage.getItem('tema') as Tema) ?? 'escuro');
+  readonly tema = signal<Tema>((localStorage.getItem('tema') as Tema) ?? 'claro');
 
   constructor() {
     this.aplicar();

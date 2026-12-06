@@ -4,11 +4,12 @@
   "scripts": {
     "ng": "ng",
     "start": "concurrently -k -n catalogo,admin -c yellow,cyan \"ng serve catalogo --port 4200\" \"ng serve admin --port 4201\"",
-    "build": "ng build",
+    "build": "ng build catalogo && ng build admin",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "start:catalogo": "ng serve catalogo --port 4200",
-    "start:admin": "ng serve admin --port 4201"
+    "start:admin": "ng serve admin --port 4201",
+    "deploy": "npm run build && firebase deploy --only hosting"
   },
   "prettier": {
     "printWidth": 100,

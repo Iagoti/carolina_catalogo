@@ -59,7 +59,6 @@ export class FirestoreProductRepository extends ProductRepository {
     const { id: _id, ...data } = p;
     const batch = writeBatch(this.db);
     if (fotos) {
-      data.fotosRev = Date.now();
       batch.set(doc(this.db, 'imagens', ref.id), { fotos });
     }
     batch.set(ref, data);

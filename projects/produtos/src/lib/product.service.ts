@@ -82,7 +82,12 @@ export class ProductService {
   salvarConfig = async (c: Partial<LojaConfig>) => this.invalidar(await this.repo.saveConfig(c));
   renomearCategoria = async (de: string, para: string, categorias: string[]) =>
     this.invalidar(await this.repo.renameCategory(de, para, categorias));
-  salvar = async (p: ProductInput, fotos?: string[]) => this.invalidar(await this.repo.save(p, fotos));
+  /** Devolve o produto como ficou salvo, para atualizar a tela sem reler o banco. */
+  salvar = async (p: ProductInput, fotos?: string[]): Promise<Product> => {
+    const dados = fotos ? { ...p, fotosRev: Date.now() } : p;
+    const id = this.invalidar(await this.repo.save(dados, fotos));
+    return { ...dados, id };
+  };
   fotosDoAdmin = (id: string) => this.repo.getFotos(id);
   definirAtivo = async (id: string, ativo: boolean) => this.invalidar(await this.repo.setActive(id, ativo));
   excluir = async (id: string) => this.invalidar(await this.repo.remove(id));

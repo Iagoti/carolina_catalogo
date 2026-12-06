@@ -1,206 +1,138 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Product, ProductService, TAMANHOS, precoRiscado } from 'produtos';
-import { BrlPipe, comprimirImagem } from 'shared';
+import { Product, precoRiscado } from 'produtos';
+import { BrlPipe } from 'shared';
 import { AdminStore } from '../admin-store';
-import { MultiSelect } from '../multi-select';
 
-const vazio = () => ({ id: '', nome: '', categoria: '', preco: 0, precoAntigo: 0, tamanhos: [] as string[], descricao: '', fotoUrl: '', ativo: true, destaque: false, emPromocao: false, fotosRev: 0 });
+const POR_PAGINA = 20;
+const semAcento = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 @Component({
   selector: 'app-produtos',
-  imports: [FormsModule, BrlPipe, RouterLink, MultiSelect],
+  imports: [BrlPipe, RouterLink],
   template: `
-        @if (store.erro()) { <p class="erro">{{ store.erro() }}</p> }
-        <form class="card form" (ngSubmit)="salvar()">
-          <h2>{{ f.id ? 'Editar produto' : 'Novo produto' }}</h2>
-          <label>Fotos (até {{ maxFotos }}; a primeira é a capa)
-            <input type="file" accept="image/*" multiple (change)="escolherFotos($event)" />
-          </label>
-          @if (info()) { <small>{{ info() }}</small> }
-          <div class="fotos">
-            @for (ft of fotos(); track $index) {
-              <figure>
-                <img [src]="ft" alt="Foto" />
-                <div class="linha">
-                  @if ($index > 0) { <button class="btn ghost sm" type="button" (click)="capa($index)">Capa</button> }
-                  <button class="btn ghost sm" type="button" (click)="tirarFoto($index)">Remover</button>
-                </div>
-              </figure>
-            }
-          </div>
-          <label>Nome <input name="nome" [(ngModel)]="f.nome" required /></label>
-          <label>Categoria
-            <select name="categoria" [(ngModel)]="f.categoria" required>
-              <option value="" disabled>Selecione</option>
-              @for (c of store.categorias(); track c) { <option [value]="c">{{ c }}</option> }
-            </select>
-          </label>
-          @if (!store.categorias().length) { <small>Nenhuma categoria. <a routerLink="/categorias">Cadastrar categoria</a></small> }
-          <label class="chk">
-            <input type="checkbox" name="emPromocao" [ngModel]="f.emPromocao" (ngModelChange)="marcarPromocao($event)" /> Em promoção
-          </label>
-          @if (f.emPromocao) {
-            <label>Preço antigo (R$) <input name="precoAntigo" type="number" step="0.01" min="0" [(ngModel)]="f.precoAntigo" required /></label>
-          }
-          <label>{{ f.emPromocao ? 'Preço atual (R$)' : 'Preço (R$)' }} <input name="preco" type="number" step="0.01" min="0" [(ngModel)]="f.preco" required /></label>
-          <div>
-            <small>Tamanhos</small>
-            <app-multi-select [opcoes]="opcoesTamanho()" [(valor)]="f.tamanhos" placeholder="Selecione um ou mais" />
-          </div>
-          <label class="chk"><input type="checkbox" name="destaque" [(ngModel)]="f.destaque" /> Mostrar no carrossel de destaques</label>
-          <label>Descrição <textarea name="descricao" rows="3" [(ngModel)]="f.descricao"></textarea></label>
-          @if (erro()) { <p class="erro">{{ erro() }}</p> }
-          <div class="linha">
-            <button class="btn" type="submit" [disabled]="ocupado()">{{ ocupado() ? 'Salvando…' : 'Salvar' }}</button>
-            @if (f.id) { <button class="btn ghost" type="button" (click)="novo()">Cancelar</button> }
-          </div>
-        </form>
+    <div class="topo">
+      <h2>Produtos</h2>
+      <a class="btn" routerLink="/produtos/novo">+ Novo produto</a>
+    </div>
 
-        <div class="card tabela">
-        <table>
-          <thead><tr><th></th><th>Nome</th><th>Categoria</th><th>Preço</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            @for (p of store.produtos(); track p.id) {
-              <tr [class.oculto]="!p.ativo">
-                <td>@if (p.fotoUrl) { <img class="mini" [src]="p.fotoUrl" alt="" /> }</td>
-                <td>{{ p.nome }}@if (p.emPromocao) { <small> · Promoção</small> }</td><td>{{ p.categoria }}</td><td>@if (riscado(p); as antigo) { <s class="muted">{{ antigo | brl }}</s> } {{ p.preco | brl }}</td>
-                <td>{{ p.ativo ? 'Visível' : 'Oculto' }}</td>
-                <td class="linha">
-                  <button class="btn ghost sm" type="button" (click)="editar(p)">Editar</button>
-                  <button class="btn ghost sm" type="button" (click)="alternar(p)">{{ p.ativo ? 'Ocultar' : 'Mostrar' }}</button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-        </div>
+    <div class="filtros">
+      <input type="search" placeholder="Buscar por nome…" [value]="store.busca()" (input)="filtrar(store.busca, $event)" />
+      <select (change)="filtrar(store.filtroCategoria, $event)">
+        <option value="">Todas as categorias</option>
+        @for (c of store.categorias(); track c) { <option [value]="c" [selected]="c === store.filtroCategoria()">{{ c }}</option> }
+      </select>
+      <select [value]="store.filtroStatus()" (change)="filtrar(store.filtroStatus, $event)">
+        <option value="">Todos os status</option>
+        <option value="ativos">Ativos</option>
+        <option value="inativos">Inativos</option>
+        <option value="promocao">Em promoção</option>
+      </select>
+    </div>
+
+    @if (erro() || store.erro()) { <p class="erro">{{ erro() || store.erro() }}</p> }
+
+    <div class="card tabela">
+      <table>
+        <thead><tr><th></th><th>Nome</th><th>Categoria</th><th>Preço</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          @for (p of daPagina(); track p.id) {
+            <tr [class.inativo]="!p.ativo">
+              <td>@if (p.fotoUrl) { <img [src]="p.fotoUrl" alt="" loading="lazy" /> }</td>
+              <td><a [routerLink]="['/produtos', p.id]">{{ p.nome }}</a>@if (p.emPromocao) { <small> · Promoção</small> }</td>
+              <td>{{ p.categoria }}</td>
+              <td class="preco">@if (riscado(p); as antigo) { <s class="muted">{{ antigo | brl }}</s> } {{ p.preco | brl }}</td>
+              <td>{{ p.ativo ? 'Ativo' : 'Inativo' }}</td>
+              <td>
+                <div class="linha">
+                  <a class="btn ghost sm" [routerLink]="['/produtos', p.id]">Editar</a>
+                  <button class="btn ghost sm" type="button" [disabled]="ocupado()" (click)="alternar(p)">{{ p.ativo ? 'Inativar' : 'Ativar' }}</button>
+                  <button class="btn ghost sm perigo" type="button" [disabled]="ocupado()" (click)="excluir(p)">Excluir</button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="muted">Nenhum produto encontrado.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="linha paginas">
+      <span class="muted">{{ filtrados().length }} produto(s)</span>
+      @if (totalPaginas() > 1) {
+        <button class="btn ghost sm" type="button" [disabled]="pagina() === 1" (click)="store.pagina.set(pagina() - 1)">‹ Anterior</button>
+        <span>{{ pagina() }} / {{ totalPaginas() }}</span>
+        <button class="btn ghost sm" type="button" [disabled]="pagina() === totalPaginas()" (click)="store.pagina.set(pagina() + 1)">Próxima ›</button>
+      }
+    </div>
   `,
   styles: `
-    .fotos { display: flex; gap: .6rem; flex-wrap: wrap; }
-    figure { margin: 0; display: grid; gap: .3rem; }
-    figure img { width: 110px; height: 110px; object-fit: cover; border-radius: 8px; }
-    .mini { width: 44px; height: 56px; object-fit: cover; border-radius: 6px; }
-    td s { margin-right: .5rem; }
-    tr.oculto { opacity: .55; }
-    a { color: var(--gold); }
+    .topo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    a { color: var(--gold); text-decoration: none; }
+    a.btn { color: var(--on-gold); }
+    a.btn.ghost { color: var(--text); }
+    .filtros { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .6rem; margin-bottom: 1rem; }
+    img { width: 44px; height: 56px; object-fit: cover; border-radius: 6px; display: block; }
+    .preco { white-space: nowrap; }
+    s { margin-right: .5rem; }
+    tr.inativo td:not(:last-child) { opacity: .5; }
+    .linha { flex-wrap: nowrap; }
+    .paginas { justify-content: flex-end; }
+    @media (max-width: 760px) { .filtros { grid-template-columns: 1fr; } }
   `,
 })
 export class Produtos implements OnInit {
-  private readonly service = inject(ProductService);
   protected readonly store = inject(AdminStore);
-
-  protected f = vazio();
   protected readonly erro = signal('');
-  protected readonly info = signal('');
   protected readonly ocupado = signal(false);
-  protected readonly maxFotos = 4;
-  protected readonly fotos = signal<string[]>([]);
-  private fotosAlteradas = false;
   protected readonly riscado = precoRiscado;
 
-  /** Ao marcar, o preço atual vira o "antigo"; ao desmarcar, o antigo volta a valer. */
-  protected marcarPromocao(marcado: boolean): void {
-    this.f.emPromocao = marcado;
-    if (marcado) this.f.precoAntigo = this.f.preco;
-    else if (this.f.precoAntigo) this.f.preco = this.f.precoAntigo;
-  }
+  protected readonly filtrados = computed(() => {
+    const q = semAcento(this.store.busca().trim());
+    const cat = this.store.filtroCategoria();
+    const st = this.store.filtroStatus();
+    return this.store
+      .produtos()
+      .filter(
+        (p) =>
+          (!q || semAcento(p.nome).includes(q)) &&
+          (!cat || p.categoria === cat) &&
+          (!st || (st === 'promocao' ? !!p.emPromocao : p.ativo === (st === 'ativos'))),
+      )
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  });
+  protected readonly totalPaginas = computed(() => Math.max(1, Math.ceil(this.filtrados().length / POR_PAGINA)));
+  protected readonly pagina = computed(() => Math.min(this.store.pagina(), this.totalPaginas()));
+  protected readonly daPagina = computed(() =>
+    this.filtrados().slice((this.pagina() - 1) * POR_PAGINA, this.pagina() * POR_PAGINA),
+  );
 
   ngOnInit(): void {
     this.store.carregar();
   }
 
-  /** Tamanhos padrão + algum tamanho antigo que o produto em edição já tenha. */
-  protected opcoesTamanho(): string[] {
-    return [...new Set([...TAMANHOS, ...this.f.tamanhos])];
+  protected filtrar(alvo: { set(v: any): void }, ev: Event): void {
+    alvo.set((ev.target as HTMLInputElement).value);
+    this.store.pagina.set(1);
   }
 
-  protected async escolherFotos(ev: Event): Promise<void> {
-    const input = ev.target as HTMLInputElement;
-    const arquivos = Array.from(input.files ?? []).slice(0, this.maxFotos - this.fotos().length);
-    if (!arquivos.length) return;
-    this.info.set('Comprimindo…');
-    try {
-      const novas: string[] = [];
-      let antes = 0, depois = 0;
-      for (const file of arquivos) {
-        // Fotos completas: até 1400 px, WebP qualidade 0.92 (desce só se passar de 200 KB).
-        const r = await comprimirImagem(file, { ladoMaximo: 1400, bytesMaximos: 200 * 1024 });
-        novas.push(r.dataUrl);
-        antes += file.size; depois += r.bytes;
-      }
-      this.fotos.update((l) => [...l, ...novas]);
-      this.fotosAlteradas = true;
-      this.info.set(`${(antes / 1024).toFixed(0)} KB → ${(depois / 1024).toFixed(0)} KB (WebP)`);
-      this.erro.set('');
-    } catch (e) { this.erro.set((e as Error).message); this.info.set(''); }
-    input.value = '';
+  protected alternar(p: Product): Promise<void> {
+    return this.executar(() => this.store.definirAtivo(p.id, !p.ativo));
   }
 
-  protected tirarFoto(i: number): void {
-    this.fotos.update((l) => l.filter((_, k) => k !== i));
-    this.fotosAlteradas = true;
+  protected async excluir(p: Product): Promise<void> {
+    if (!confirm(`Excluir "${p.nome}"? Essa ação não pode ser desfeita.`)) return;
+    await this.executar(() => this.store.excluirProduto(p.id));
   }
 
-  protected capa(i: number): void {
-    this.fotos.update((l) => [l[i], ...l.filter((_, k) => k !== i)]);
-    this.fotosAlteradas = true;
-  }
-
-  protected async salvar(): Promise<void> {
-    if (!this.fotos().length) { this.erro.set('Escolha ao menos uma foto.'); return; }
-    if (!this.f.categoria) { this.erro.set('Escolha uma categoria.'); return; }
-    if (this.f.emPromocao && !(Number(this.f.precoAntigo) > Number(this.f.preco))) {
-      this.erro.set('Na promoção, o preço antigo precisa ser maior que o preço atual.');
-      return;
-    }
+  private async executar(acao: () => Promise<void>): Promise<void> {
     this.ocupado.set(true);
     this.erro.set('');
-    try {
-      const { id, ...resto } = this.f;
-      let fotoUrl = resto.fotoUrl;
-      if (this.fotosAlteradas) {
-        // Miniatura leve (640 px) para cards e carrossel; as fotos completas ficam em doc separado.
-        const blob = await (await fetch(this.fotos()[0])).blob();
-        fotoUrl = (await comprimirImagem(blob, { ladoMaximo: 640, bytesMaximos: 70 * 1024 })).dataUrl;
-      }
-      await this.service.salvar({
-        ...resto,
-        fotoUrl,
-        id: id || undefined,
-        preco: Number(resto.preco),
-        precoAntigo: resto.emPromocao ? Number(resto.precoAntigo) : 0,
-      }, this.fotosAlteradas ? this.fotos() : undefined);
-      this.novo();
-      await this.store.recarregar();
-    } catch { this.erro.set('Não foi possível salvar (verifique o login e as regras do Firestore).'); }
+    try { await acao(); } catch (e) {
+      console.error(e);
+      this.erro.set('Não foi possível concluir (verifique o login e as regras do Firestore).');
+    }
     this.ocupado.set(false);
-  }
-
-  protected async editar(p: Product): Promise<void> {
-    this.f = { ...vazio(), ...p, tamanhos: [...p.tamanhos] };
-    this.fotosAlteradas = false;
-    this.fotos.set(p.fotoUrl ? [p.fotoUrl] : []);
-    this.fotosDoProduto(p);
-    scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  private async fotosDoProduto(p: Product): Promise<void> {
-    if (!p.fotosRev) return;
-    const todas = await this.service.fotosDoAdmin(p.id);
-    if (todas.length && this.f.id === p.id) this.fotos.set(todas);
-  }
-
-  protected novo(): void {
-    this.f = vazio();
-    this.fotos.set([]);
-    this.fotosAlteradas = false;
-    this.info.set('');
-  }
-
-  protected async alternar(p: Product): Promise<void> {
-    await this.service.definirAtivo(p.id, !p.ativo);
-    await this.store.recarregar();
   }
 }

@@ -49,6 +49,10 @@
               {
                 "glob": "**/*",
                 "input": "projects/catalogo/public"
+              },
+              {
+                "glob": "**/*",
+                "input": "projects/shared/assets"
               }
             ],
             "styles": [
@@ -136,6 +140,10 @@
               {
                 "glob": "**/*",
                 "input": "projects/admin/public"
+              },
+              {
+                "glob": "**/*",
+                "input": "projects/shared/assets"
               }
             ],
             "styles": [

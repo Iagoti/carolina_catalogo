@@ -1,0 +1,17 @@
+{
+  "projects": {
+    "default": "carolina-catalogo-4f298"
+  },
+  "targets": {
+    "carolina-catalogo-4f298": {
+      "hosting": {
+        "catalogo": [
+          "carolina-catalogo-4f298"
+        ],
+        "admin": [
+          "carolina-admin-4f298"
+        ]
+      }
+    }
+  }
+}

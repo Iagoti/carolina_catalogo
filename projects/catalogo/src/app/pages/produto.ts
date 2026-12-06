@@ -48,11 +48,14 @@ import { CartUi } from '../cart-ui';
           <h1>{{ prod.nome }}</h1>
 
           @if (riscado(prod); as antigo) {
-            <p class="rot">De <s>{{ antigo | brl }}</s> por</p>
+            <p class="rot">De <s>{{ antigo | brl }}</s></p>
           } @else {
             <p class="rot">Preço no catálogo</p>
           }
-          <p class="preco">{{ prod.preco | brl }}</p>
+          <p class="preco">
+            @if (riscado(prod)) { <span class="por">por</span> }
+            {{ prod.preco | brl }}
+          </p>
           <hr />
 
           @if (prod.tamanhos.length) {
@@ -84,7 +87,7 @@ import { CartUi } from '../cart-ui';
             <span>{{ prod.nome }}</span>
             <div class="valores">@if (riscado(prod); as antigo) { <s>{{ antigo | brl }}</s> } <b>{{ prod.preco | brl }}</b></div>
           </div>
-          <button class="btn ghost" type="button" (click)="colocar(prod)">🛍 Pôr no carrinho</button>
+          <button class="btn ghost" type="button" (click)="colocar(prod)">🛍 Adicionar no carrinho</button>
           <a class="btn quero" [href]="linkDireto(prod)" target="_blank" rel="noopener" (click)="validar($event, prod)">
             Eu quero esse <i>|</i> {{ prod.preco | brl }}
           </a>
@@ -114,6 +117,7 @@ import { CartUi } from '../cart-ui';
     h1 { font-size: 2.4rem; margin: .3rem 0 1rem; line-height: 1.1; }
     .rot { color: var(--muted); margin: 0; }
     .preco { font-size: 2rem; font-weight: 700; margin: .2rem 0 1rem; }
+    .por { color: var(--muted); font-size: 1rem; font-weight: 400; margin-right: .3rem; }
     hr { border: 0; border-top: 1px solid var(--border); margin: 1.2rem 0; }
     .tamanhos { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
     .tamanhos button { min-width: 46px; padding: .5rem .8rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
