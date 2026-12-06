@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Leitura pública; escrita apenas para o(s) e-mail(s) do admin.
+    function admin() {
+      return request.auth != null
+        && request.auth.token.email in ['carolina@gmail.com'];
+    }
+    match /produtos/{id} {
+      allow read: if resource.data.ativo == true || admin();
+      allow write: if admin();
+    }
+    match /imagens/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+    match /config/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+    match /meta/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+  }
+}

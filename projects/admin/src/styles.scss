@@ -1,0 +1,12 @@
+@use '../../shared/src/styles/theme';
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; margin: 0 0 1rem; }
+.form { display: grid; gap: .7rem; max-width: 560px; }
+label { display: grid; gap: .3rem; color: var(--muted); font-size: .9rem; }
+label.chk { display: flex; align-items: center; gap: .5rem; cursor: pointer; input { width: auto; } }
+.linha { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.erro { color: var(--danger); margin: 0; }
+.tabela { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--border); }
+small, .muted { color: var(--muted); }
