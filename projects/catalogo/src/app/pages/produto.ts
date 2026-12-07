@@ -40,7 +40,6 @@ import { CartUi } from '../cart-ui';
               }
             </div>
           }
-          <p class="dica">Toque na foto para ver de perto.</p>
         </section>
 
         <section class="dados">
@@ -49,8 +48,6 @@ import { CartUi } from '../cart-ui';
 
           @if (riscado(prod); as antigo) {
             <p class="rot">De <s>{{ antigo | brl }}</s></p>
-          } @else {
-            <p class="rot">Preço no catálogo</p>
           }
           <p class="preco">
             @if (riscado(prod)) { <span class="por">por</span> }
@@ -59,22 +56,20 @@ import { CartUi } from '../cart-ui';
           <hr />
 
           @if (prod.tamanhos.length) {
-            <p class="rot">Tamanho</p>
-            <div class="tamanhos">
-              @for (t of prod.tamanhos; track t) {
-                <button type="button" [class.on]="t === tamanho()" (click)="tamanho.set(t)">{{ t }}</button>
-              }
+            <div id="escolha-tamanho">
+              <p class="rot">Tamanho</p>
+              <div class="tamanhos">
+                @for (t of prod.tamanhos; track t) {
+                  <button type="button" [class.on]="t === tamanho()" [attr.aria-pressed]="t === tamanho()" (click)="escolher(t)">{{ t }}</button>
+                }
+              </div>
+              @if (faltaTamanho()) { <p class="erro" role="alert">Escolha um tamanho para continuar.</p> }
             </div>
-            @if (faltaTamanho()) { <p class="erro">Escolha um tamanho.</p> }
           }
+          <p class="disp">Confirmamos a disponibilidade pelo WhatsApp.</p>
 
-          <div class="tiles">
-            <div><span>Categoria</span><b>{{ prod.categoria }}</b></div>
-            <div><span>Tamanhos</span><b>{{ prod.tamanhos.join(', ') || '—' }}</b></div>
-            <div><span>Disponibilidade</span><b>Consulte a loja</b></div>
-          </div>
-          <hr />
           @if (prod.descricao) {
+            <hr />
             <h3>Sobre este produto</h3>
             <p class="desc">{{ prod.descricao }}</p>
           }
@@ -87,9 +82,9 @@ import { CartUi } from '../cart-ui';
             <span>{{ prod.nome }}</span>
             <div class="valores">@if (riscado(prod); as antigo) { <s>{{ antigo | brl }}</s> } <b>{{ prod.preco | brl }}</b></div>
           </div>
-          <button class="btn ghost" type="button" (click)="colocar(prod)">🛍 Adicionar no carrinho</button>
+          <button class="btn ghost" type="button" (click)="colocar(prod)">Adicionar no carrinho</button>
           <a class="btn quero" [href]="linkDireto(prod)" target="_blank" rel="noopener" (click)="validar($event, prod)">
-            Eu quero esse <i>|</i> {{ prod.preco | brl }}
+            <span>Eu quero esse</span> <small>{{ prod.preco | brl }}</small>
           </a>
         </div>
       </div>
@@ -100,51 +95,55 @@ import { CartUi } from '../cart-ui';
     }
   `,
   styles: `
-    .topo { display: flex; justify-content: space-between; padding-block: 1rem; }
+    .topo { display: flex; justify-content: space-between; padding-block: .6rem; }
+    .topo .btn { min-height: 40px; display: inline-flex; align-items: center; }
     .topo a { text-decoration: none; display: inline-block; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; padding-bottom: 8rem; }
-    .galeria { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 1rem; position: relative; }
-    .galeria > img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 12px; cursor: zoom-in; display: block; background: var(--surface-2); }
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; padding-bottom: 8rem; }
+    .galeria { position: relative; max-width: 520px; margin: 0 auto; }
+    .galeria > img { width: 100%; aspect-ratio: 3/4; object-fit: contain; border-radius: 16px; cursor: zoom-in; display: block; background: var(--surface-2); }
     .nav { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: .8rem; }
-    .nav button { background: var(--surface-2); border: 1px solid var(--border); border-radius: 50%; width: 34px; height: 34px; cursor: pointer; }
+    .nav button { background: var(--surface-2); border: 1px solid var(--border); border-radius: 50%; width: 44px; height: 44px; cursor: pointer; }
     .mini { display: flex; gap: .6rem; justify-content: center; margin-top: 1rem; }
     .mini button { width: 68px; height: 68px; padding: 3px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); cursor: pointer; }
     .mini button.on { border-color: var(--gold); }
     .mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
-    .dica { text-align: center; color: var(--muted); }
     car-selo-promo { position: absolute; top: .4rem; right: .4rem; z-index: 1; width: 150px; }
-    .cat { color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+    .cat { color: var(--gold); font-weight: 600; font-size: .95rem; }
     h1 { font-size: 2.4rem; margin: .3rem 0 1rem; line-height: 1.1; }
     .rot { color: var(--muted); margin: 0; }
-    .preco { font-size: 2rem; font-weight: 700; margin: .2rem 0 1rem; }
+    .preco { font-size: 2rem; font-weight: 700; margin: .2rem 0 1rem; font-variant-numeric: tabular-nums; }
     .por { color: var(--muted); font-size: 1rem; font-weight: 400; margin-right: .3rem; }
     hr { border: 0; border-top: 1px solid var(--border); margin: 1.2rem 0; }
     .tamanhos { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
-    .tamanhos button { min-width: 46px; padding: .5rem .8rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
+    .tamanhos button { min-width: 52px; min-height: 48px; padding: .5rem .8rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; }
     .tamanhos button.on { border-color: var(--gold); color: var(--gold); font-weight: 700; }
     .erro { color: var(--danger); margin: .2rem 0; }
-    .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: 1rem; }
-    .tiles div { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: .9rem 1rem; display: grid; gap: .3rem; }
-    .tiles span { color: var(--muted); font-size: .9rem; }
+    .disp { color: var(--muted); font-size: .9rem; margin: .8rem 0 0; }
+    #escolha-tamanho { scroll-margin-block: 100px; }
     h3 { font-family: Inter, sans-serif; font-size: 1rem; }
     .desc { color: var(--muted); white-space: pre-line; line-height: 1.7; }
     .barra { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--border); padding: .8rem 0; z-index: 20; }
     .linha { display: flex; align-items: center; gap: .8rem; }
     .resumo { flex: 1; display: grid; min-width: 0; }
-    .resumo span { color: var(--muted); text-transform: uppercase; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .resumo span { color: var(--muted); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .resumo b { font-size: 1.2rem; }
     s { color: var(--muted); }
     .valores { display: flex; align-items: baseline; gap: .6rem; }
-    .quero { background: #2f7a41; color: #fff; text-decoration: none; padding: .9rem 1.6rem; border-radius: 999px; white-space: nowrap; }
-    .quero i { opacity: .4; font-style: normal; margin: 0 .4rem; }
+    .linha .btn { min-height: 52px; border-radius: 14px; }
+    .quero { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25; background: #2f7a41; color: #fff; text-decoration: none; padding: .4rem 1.6rem; white-space: nowrap; }
+    .quero small { font-size: .8rem; font-weight: 400; opacity: .9; font-variant-numeric: tabular-nums; }
     .zoom { position: fixed; inset: 0; background: #000d; z-index: 60; display: grid; place-items: center; cursor: zoom-out; }
     .zoom img { max-width: 95vw; max-height: 95vh; object-fit: contain; }
     .msg { text-align: center; color: var(--muted); padding: 4rem 0; }
     @media (max-width: 820px) {
-      .grid { grid-template-columns: 1fr; gap: 1rem; }
+      .grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
       h1 { font-size: 1.7rem; }
+      /* Deixa nome e preço aparecerem sem rolar. */
+      .galeria > img { max-height: 52svh; }
       .resumo { display: none; }
-      .linha > * { flex: 1; text-align: center; }
+      .linha > .btn { flex: 1 1 0; min-width: 0; text-align: center; font-size: .92rem; line-height: 1.2; }
+      .linha { padding-bottom: env(safe-area-inset-bottom); gap: .6rem; }
+      .quero { padding-inline: .6rem; }
     }
   `,
 })
@@ -191,7 +190,14 @@ export class ProdutoPage {
   private escolhaValida(prod: Product): boolean {
     const ok = !prod.tamanhos.length || !!this.tamanho();
     this.faltaTamanho.set(!ok);
+    // O aviso fica junto dos tamanhos, que podem estar fora da tela.
+    if (!ok) document.getElementById('escolha-tamanho')?.scrollIntoView({ block: 'center' });
     return ok;
+  }
+
+  protected escolher(t: string): void {
+    this.tamanho.set(t);
+    this.faltaTamanho.set(false);
   }
 
   protected colocar(prod: Product): void {

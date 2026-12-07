@@ -7,9 +7,10 @@ import { linkWhatsApp } from './whatsapp';
   selector: 'car-cart-drawer',
   imports: [BrlPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'fechar.emit()' },
   template: `
     <div class="fundo" (click)="fechar.emit()"></div>
-    <aside>
+    <aside role="dialog" aria-modal="true" aria-label="Carrinho">
       <header>
         <h2>Carrinho</h2>
         <button class="btn ghost sm" type="button" (click)="fechar.emit()">Fechar</button>
@@ -23,7 +24,7 @@ import { linkWhatsApp } from './whatsapp';
               <div>
                 <strong>{{ i.nome }}</strong>
                 @if (i.tamanho) { <small>Tamanho {{ i.tamanho }}</small> }
-                <span>{{ i.preco | brl }}</span>
+                <span class="valor">{{ i.preco | brl }}</span>
               </div>
               <div class="qtd">
                 <button type="button" (click)="cart.alterarQuantidade(i, -1)" aria-label="Diminuir">−</button>
@@ -51,12 +52,13 @@ import { linkWhatsApp } from './whatsapp';
     li { display: flex; justify-content: space-between; gap: .8rem; padding: .8rem 0; border-bottom: 1px solid var(--border); }
     li div:first-child { display: flex; flex-direction: column; gap: .2rem; }
     small { color: var(--muted); }
-    span { color: var(--gold); }
+    .valor { color: var(--gold); }
     .qtd { display: flex; align-items: center; gap: .5rem; }
-    .qtd button { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; }
+    .qtd button { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; width: 40px; height: 40px; cursor: pointer; }
     .qtd .rm { width: auto; padding: 0 .5rem; color: var(--danger); font-size: .8rem; }
     .total { display: flex; justify-content: space-between; font-size: 1.2rem; }
-    footer .btn { display: block; text-align: center; text-decoration: none; }
+    footer { padding-bottom: env(safe-area-inset-bottom); }
+    footer .btn { min-height: 52px; align-content: center; display: block; text-align: center; text-decoration: none; }
     .vazio { color: var(--muted); }
   `,
 })

@@ -34,7 +34,8 @@ export interface Recebimento {
   data: string;
   valor: number;
   tipo: TipoPagamento;
-  origem: 'entrada' | 'parcela' | 'avulso';
+  /** 'devolucao' tem valor negativo. */
+  origem: 'entrada' | 'parcela' | 'avulso' | 'devolucao';
   /** Número da parcela quando origem = 'parcela'; senão 0. */
   parcela: number;
   /** Saldo logo depois deste pagamento, para reenviar o comprovante depois. */
@@ -163,6 +164,28 @@ export function receberAvulso(v: Venda, valor: number, tipo: TipoPagamento, modo
 export function adicionarItens(v: Venda, itens: ItemVenda[], hoje: string): Venda {
   const nova = { ...v, itens: [...v.itens, ...itens] };
   return { ...nova, parcelas: redistribuir(v.parcelas, saldo(nova), hoje) };
+}
+
+/**
+ * Retira `quantidade` unidades de um item. O que falta é redividido entre as parcelas em
+ * aberto; se o cliente já pagou mais que o novo total, registra a devolução da diferença.
+ */
+export function removerItem(v: Venda, indice: number, quantidade: number, tipoDevolucao: TipoPagamento, hoje: string): Venda {
+  const item = v.itens[indice];
+  if (!item || quantidade < 1 || quantidade > item.quantidade) throw new Error('Produto não encontrado na venda.');
+  const itens = v.itens
+    .map((i, k) => (k === indice ? { ...i, quantidade: i.quantidade - quantidade } : i))
+    .filter((i) => i.quantidade > 0);
+  if (!itens.length) throw new Error('A venda precisa ter ao menos um produto. Para cancelar tudo, use "Excluir venda".');
+
+  const nova = { ...v, itens, desconto: Math.min(v.desconto ?? 0, totalItens(itens)) };
+  let falta = saldo(nova);
+  let recebimentos = v.recebimentos;
+  if (falta < 0) {
+    recebimentos = [...recebimentos, { data: hoje, valor: falta, tipo: tipoDevolucao, origem: 'devolucao', parcela: 0, saldoApos: 0 }];
+    falta = 0;
+  }
+  return { ...nova, recebimentos, parcelas: redistribuir(v.parcelas, falta, hoje) };
 }
 
 export function situacaoParcela(p: Parcela, hoje: string): Situacao {

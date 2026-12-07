@@ -43,6 +43,12 @@ export class VendaStore {
     this.atualizarEstoque(r.gestoes);
   }
 
+  async removerItem(id: string, item: ItemVenda, indice: number, quantidade: number, mudar: (v: Venda) => Venda): Promise<void> {
+    const r = await this.repo.removerItem(id, item, indice, quantidade, mudar);
+    this.vendas.update((l) => l.map((v) => (v.id === id ? r.venda : v)));
+    this.atualizarEstoque(r.gestoes);
+  }
+
   async excluir(id: string): Promise<void> {
     this.atualizarEstoque(await this.repo.excluir(id));
     this.vendas.update((l) => l.filter((v) => v.id !== id));

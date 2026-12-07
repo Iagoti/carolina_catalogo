@@ -33,23 +33,35 @@ const vazioValores = () => ({
 
     <form class="card form" (ngSubmit)="salvar()">
       <h2>{{ id() ? 'Editar produto' : 'Novo produto' }}</h2>
-      <label>Imagem (até {{ maxFotos }} fotos; a primeira é a capa)
-        <input type="file" accept="image/*" multiple (change)="escolherFotos($event)" />
-      </label>
-      @if (info()) { <small>{{ info() }}</small> }
-      @if (fotos().length) {
-        <div class="fotos">
+      <div class="campo">
+        <span class="cab-fotos">Fotos do produto <b>{{ fotos().length }}/{{ maxFotos }}</b></span>
+        <div class="envio" [class.vazio]="!fotos().length" [class.arrastando]="arrastando()"
+             (dragover)="arrastar($event)" (dragleave)="arrastando.set(false)" (drop)="soltar($event)">
           @for (ft of fotos(); track $index) {
             <figure>
-              <img [src]="ft" alt="Foto" />
-              <div class="linha">
-                @if ($index > 0) { <button class="btn ghost sm" type="button" (click)="capa($index)">Capa</button> }
-                <button class="btn ghost sm" type="button" (click)="tirarFoto($index)">Remover</button>
-              </div>
+              <img [src]="ft" [alt]="'Foto ' + ($index + 1)" />
+              <button class="remover" type="button" (click)="tirarFoto($index)" aria-label="Remover foto">✕</button>
+              @if ($index === 0) {
+                <span class="etiqueta">★ Capa</span>
+              } @else {
+                <button class="etiqueta acao" type="button" (click)="capa($index)">Usar como capa</button>
+              }
             </figure>
           }
+          @if (fotos().length < maxFotos) {
+            <label class="adicionar">
+              <input type="file" accept="image/*" multiple (change)="escolherFotos($event)" />
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14.5 4h-5L7.5 6.5H5a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a2 2 0 0 0-2-2h-2.5z" />
+                <circle cx="12" cy="13" r="3.5" />
+              </svg>
+              <strong>{{ fotos().length ? 'Adicionar' : 'Adicionar fotos' }}</strong>
+              @if (!fotos().length) { <small>Toque para escolher ou arraste as imagens aqui</small> }
+            </label>
+          }
         </div>
-      }
+        <small>{{ info() || 'Até ' + maxFotos + ' fotos. A primeira é a capa que aparece no catálogo.' }}</small>
+      </div>
 
       <label>Nome <input name="nome" [(ngModel)]="f.nome" required /></label>
       <label>Categoria
@@ -116,9 +128,23 @@ const vazioValores = () => ({
     </form>
   `,
   styles: `
-    .fotos { display: flex; gap: .6rem; flex-wrap: wrap; }
-    figure { margin: 0; display: grid; gap: .3rem; }
-    figure img { width: 110px; height: 110px; object-fit: cover; border-radius: 12px; }
+    .cab-fotos { display: flex; justify-content: space-between; }
+    .envio { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .6rem; border-radius: 16px; transition: box-shadow .15s, background .15s; }
+    .envio.vazio { grid-template-columns: minmax(0, 1fr); }
+    .envio.arrastando { box-shadow: 0 0 0 3px var(--gold); background: color-mix(in srgb, var(--gold) 12%, transparent); }
+    figure { position: relative; margin: 0; aspect-ratio: 3/4; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
+    figure img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .remover { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: #000a; color: #fff; cursor: pointer; }
+    .etiqueta { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: .35rem .3rem; border: 0; border-radius: 999px; background: var(--gold); color: var(--on-gold); font-size: .74rem; font-weight: 600; text-align: center; }
+    .etiqueta.acao { background: #000a; color: #fff; cursor: pointer; }
+    .adicionar { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; aspect-ratio: 3/4; padding: .8rem; text-align: center; border: 2px dashed color-mix(in srgb, var(--gold) 55%, var(--border)); border-radius: 14px; background: color-mix(in srgb, var(--gold) 6%, var(--surface)); color: var(--text); cursor: pointer; transition: background .15s, border-color .15s; }
+    .adicionar:hover { background: color-mix(in srgb, var(--gold) 14%, var(--surface)); border-color: var(--gold); }
+    .adicionar:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .vazio .adicionar { aspect-ratio: auto; min-height: 180px; }
+    /* O campo nativo fica invisível, mas continua acessível por teclado. */
+    .adicionar input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+    .adicionar svg { width: 38px; height: 38px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linejoin: round; }
+    .adicionar strong { font-size: .95rem; }
     .campo { display: grid; gap: .35rem; color: var(--muted); font-size: .86rem; }
     .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; align-items: end; }
     .dupla > * { min-width: 0; }
@@ -152,6 +178,18 @@ export class ProdutoForm implements OnInit {
   protected readonly maxFotos = 4;
   protected readonly fotos = signal<string[]>([]);
   private fotosAlteradas = false;
+  protected readonly arrastando = signal(false);
+
+  protected arrastar(e: DragEvent): void {
+    e.preventDefault();
+    this.arrastando.set(true);
+  }
+
+  protected soltar(e: DragEvent): void {
+    e.preventDefault();
+    this.arrastando.set(false);
+    this.adicionarArquivos(Array.from(e.dataTransfer?.files ?? []));
+  }
 
   async ngOnInit(): Promise<void> {
     await this.store.carregar();
@@ -181,7 +219,12 @@ export class ProdutoForm implements OnInit {
 
   protected async escolherFotos(ev: Event): Promise<void> {
     const input = ev.target as HTMLInputElement;
-    const arquivos = Array.from(input.files ?? []).slice(0, this.maxFotos - this.fotos().length);
+    await this.adicionarArquivos(Array.from(input.files ?? []));
+    input.value = '';
+  }
+
+  private async adicionarArquivos(todos: File[]): Promise<void> {
+    const arquivos = todos.slice(0, this.maxFotos - this.fotos().length);
     if (!arquivos.length) return;
     this.info.set('Comprimindo…');
     try {
@@ -195,10 +238,9 @@ export class ProdutoForm implements OnInit {
       }
       this.fotos.update((l) => [...l, ...novas]);
       this.fotosAlteradas = true;
-      this.info.set(`${(antes / 1024).toFixed(0)} KB → ${(depois / 1024).toFixed(0)} KB (WebP)`);
+      this.info.set(`Fotos otimizadas: ${(antes / 1024).toFixed(0)} KB → ${(depois / 1024).toFixed(0)} KB`);
       this.erro.set('');
     } catch (e) { this.erro.set((e as Error).message); this.info.set(''); }
-    input.value = '';
   }
 
   protected tirarFoto(i: number): void {

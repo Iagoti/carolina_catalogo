@@ -9,7 +9,7 @@ import { ReaisPipe } from '../vendas/reais.pipe';
 import { SeletorProduto } from '../vendas/seletor-produto';
 import { VendaStore } from '../vendas/venda-store';
 import {
-  adicionarItens, condicaoDe, hojeISO, ItemVenda, ModoAvulso, Parcela, receberAvulso, pagarParcela, saldo,
+  adicionarItens, condicaoDe, hojeISO, ItemVenda, ModoAvulso, Parcela, receberAvulso, pagarParcela, removerItem, saldo,
   situacao, situacaoParcela, TipoPagamento, TIPOS, totalRecebido, totalVenda, Venda,
 } from '../vendas/venda.model';
 
@@ -90,6 +90,9 @@ import {
               <b>{{ i.nome }}</b>
               <span class="muted">Tam. {{ i.tamanho }} · {{ i.quantidade }} × {{ i.precoUnit | reais }}</span>
             </div>
+            @if (v.itens.length > 1 || i.quantidade > 1) {
+              <button class="btn ghost sm perigo" type="button" [disabled]="ocupado()" (click)="abrirRemocao($index)">Remover</button>
+            }
           </div>
         }
         <button class="btn ghost largo" type="button" (click)="selecionando.set(true)">+ Adicionar produto</button>
@@ -114,6 +117,42 @@ import {
         </app-modal>
       }
 
+      @if (remocao(); as rem) {
+        <app-modal titulo="Remover produto" (fechar)="fecharModais()">
+          <p><b>{{ rem.item.nome }}</b> · Tam. {{ rem.item.tamanho }}</p>
+          @if (rem.item.quantidade > 1) {
+            <div class="qtd">
+              <span>Quantas unidades?</span>
+              <button class="btn ghost" type="button" [disabled]="rem.quantidade <= 1" (click)="mudarRemocao(-1)" aria-label="Diminuir">−</button>
+              <b>{{ rem.quantidade }}</b>
+              <button class="btn ghost" type="button" [disabled]="rem.quantidade >= maximoRemocao(v, rem.item)" (click)="mudarRemocao(1)" aria-label="Aumentar">+</button>
+            </div>
+          }
+          @if (previaRemocao(v); as nova) {
+            <div class="resumo">
+              <span>Novo total</span><b>{{ total(nova) | reais }}</b>
+              <span>Em aberto</span><b>{{ falta(nova) | reais }}</b>
+            </div>
+            @if (devolver(v, nova); as valorDevolver) {
+              <p class="erro">O cliente já pagou a mais: devolver {{ valorDevolver | reais }}.</p>
+              <label>Forma da devolução
+                <select [(ngModel)]="tipo">
+                  <option value="pix">Pix</option>
+                  <option value="dinheiro">Dinheiro</option>
+                  <option value="cartao">Cartão</option>
+                </select>
+              </label>
+            }
+            @for (p of nova.parcelas; track p.numero) {
+              <div class="parcela"><span>{{ p.numero }}ª · {{ p.vencimento | date: 'dd/MM/yyyy' }}</span><b>{{ p.pago >= p.valor ? 'paga' : (p.valor - p.pago | reais) }}</b></div>
+            }
+          }
+          <small class="muted">O produto volta ao estoque.</small>
+          @if (erro()) { <p class="erro">{{ erro() }}</p> }
+          <button class="btn" type="button" [disabled]="ocupado()" (click)="confirmarRemocao()">Confirmar remoção</button>
+        </app-modal>
+      }
+
       @if (parcela(); as p) {
         <app-modal titulo="Confirmar pagamento" (fechar)="fecharModais()">
           <p>Marcar a <b>{{ p.numero }}ª parcela</b> ({{ p.valor - p.pago | reais }}) como paga?</p>
@@ -130,8 +169,8 @@ import {
       }
 
       @if (enviar() !== null) {
-        <app-modal titulo="Pagamento registrado" (fechar)="enviar.set(null)">
-          <p>Enviar o comprovante de recebimento pelo WhatsApp?</p>
+        <app-modal [titulo]="v.recebimentos[enviar()!].valor < 0 ? 'Devolução registrada' : 'Pagamento registrado'" (fechar)="enviar.set(null)">
+          <p>Enviar o comprovante pelo WhatsApp?</p>
           <a class="btn" [href]="linkPagamento(v, enviar()!)" target="_blank" rel="noopener" (click)="enviar.set(null)">Enviar pelo WhatsApp</a>
           <button class="btn ghost" type="button" (click)="enviar.set(null)">Agora não</button>
           <small class="muted">Você pode enviar depois, em "Pagamentos recebidos".</small>
@@ -172,6 +211,8 @@ import {
     .resumo-escuro { margin-top: .9rem; box-shadow: none; }
     .resumo-escuro small { color: #ffffff99; }
     .largo { width: 100%; margin-top: .6rem; }
+    .qtd { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+    .qtd span { flex: 1; }
   `,
 })
 export class VendaDetalhe implements OnInit {
@@ -186,6 +227,7 @@ export class VendaDetalhe implements OnInit {
   protected readonly novoItem = signal<ItemVenda | null>(null);
   protected readonly parcela = signal<Parcela | null>(null);
   protected readonly recebendo = signal(false);
+  protected readonly remocao = signal<{ indice: number; item: ItemVenda; quantidade: number } | null>(null);
   /** Índice do pagamento recém-registrado, para oferecer o comprovante. */
   protected readonly enviar = signal<number | null>(null);
   protected readonly ocupado = signal(false);
@@ -206,7 +248,7 @@ export class VendaDetalhe implements OnInit {
   protected readonly descricao = descricaoRecebimento;
   protected linkVenda = (v: Venda) => linkWhats(v.telefone, comprovanteVenda(v));
   protected linkPagamento = (v: Venda, i: number) => linkWhats(v.telefone, comprovantePagamento(v, i));
-  protected readonly aberto = () => !!(this.novoItem() || this.parcela() || this.recebendo());
+  protected readonly aberto = () => !!(this.novoItem() || this.parcela() || this.recebendo() || this.remocao());
 
   ngOnInit(): void {
     this.admin.carregar();
@@ -220,6 +262,7 @@ export class VendaDetalhe implements OnInit {
     this.novoItem.set(null);
     this.parcela.set(null);
     this.recebendo.set(false);
+    this.remocao.set(null);
     this.erro.set('');
   }
 
@@ -233,6 +276,40 @@ export class VendaDetalhe implements OnInit {
     this.erro.set('');
     this.tipo = this.venda()!.pagamento;
     this.parcela.set(p);
+  }
+
+  protected abrirRemocao(indice: number): void {
+    this.erro.set('');
+    this.tipo = 'pix';
+    const item = this.venda()!.itens[indice];
+    // Com um só produto na venda, ao menos uma unidade precisa ficar.
+    const quantidade = this.venda()!.itens.length > 1 ? item.quantidade : 1;
+    this.remocao.set({ indice, item, quantidade });
+  }
+
+  protected maximoRemocao = (v: Venda, item: ItemVenda) => (v.itens.length > 1 ? item.quantidade : item.quantidade - 1);
+
+  protected mudarRemocao(delta: number): void {
+    this.remocao.update((r) => r && { ...r, quantidade: r.quantidade + delta });
+  }
+
+  protected previaRemocao(v: Venda): Venda | null {
+    const r = this.remocao()!;
+    // Depois de gravar, a venda já mudou e a prévia deixa de fazer sentido.
+    if (v.itens[r.indice] !== r.item) return null;
+    return removerItem(v, r.indice, r.quantidade, this.tipo, this.hoje);
+  }
+
+  protected devolver = (antes: Venda, depois: Venda) => totalRecebido(antes) - totalRecebido(depois);
+
+  protected confirmarRemocao(): Promise<void> {
+    const { indice, item, quantidade } = this.remocao()!;
+    const tipo = this.tipo;
+    const pagamentos = this.venda()!.recebimentos.length;
+    return this.executar(async () => {
+      await this.store.removerItem(this.id(), item, indice, quantidade, (v) => removerItem(v, indice, quantidade, tipo, this.hoje));
+      if (this.venda()!.recebimentos.length > pagamentos) this.enviar.set(pagamentos);
+    });
   }
 
   protected abrirRecebimento(): void {

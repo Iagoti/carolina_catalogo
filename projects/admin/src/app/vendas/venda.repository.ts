@@ -45,6 +45,33 @@ export class VendaRepository {
     });
   }
 
+  /** Retira unidades de um item da venda e devolve ao estoque, na mesma transação. */
+  removerItem(
+    id: string,
+    esperado: ItemVenda,
+    indice: number,
+    quantidade: number,
+    mudar: (v: Venda) => Venda,
+  ): Promise<{ venda: Venda; gestoes: Gestoes }> {
+    const ref = doc(this.col, id);
+    return runTransaction(this.db, async (tx) => {
+      const atual = await tx.get(ref);
+      if (!atual.exists()) throw new Error('Venda não encontrada.');
+      const antes = { ...(atual.data() as Omit<Venda, 'id'>), id };
+      const item = antes.itens[indice];
+      if (!item || item.produtoId !== esperado.produtoId || item.tamanho !== esperado.tamanho) {
+        throw new Error('A venda mudou em outro aparelho. Recarregue a página.');
+      }
+      const volta = item.baixouEstoque ? [{ ...item, quantidade }] : [];
+      const { gestoes, gravar } = await this.estoque(tx, volta, 1);
+      const venda = mudar(antes);
+      gravar();
+      const { id: _id, ...dados } = venda;
+      tx.set(ref, dados);
+      return { venda, gestoes };
+    });
+  }
+
   /** Exclui a venda e devolve os itens ao estoque. */
   excluir(id: string): Promise<Gestoes> {
     const ref = doc(this.col, id);

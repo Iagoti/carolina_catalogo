@@ -13,6 +13,7 @@ const RODAPE = ['', 'Este comprovante não é um documento fiscal.', `Obrigado p
 export function descricaoRecebimento(v: Venda, r: Recebimento): string {
   if (r.origem === 'parcela') return `${r.parcela}ª parcela`;
   if (r.origem === 'avulso') return 'Valor avulso';
+  if (r.origem === 'devolucao') return 'Devolução ao cliente';
   return condicaoDe(v) === 'avista' ? 'Pagamento à vista' : 'Entrada';
 }
 
@@ -49,6 +50,19 @@ export function comprovanteVenda(v: Venda, hoje = hojeISO()): string {
 
 export function comprovantePagamento(v: Venda, indice: number): string {
   const r = v.recebimentos[indice];
+  if (r.origem === 'devolucao') {
+    return [
+      `*${LOJA_NOME.toUpperCase()} — COMPROVANTE DE DEVOLUÇÃO*`,
+      `Nº ${numero(v)}-${indice + 1}`,
+      `Cliente: ${v.cliente}`,
+      '',
+      `*Valor devolvido: ${rs(-r.valor)}*`,
+      `Data: ${data(r.data)}`,
+      `Forma: ${TIPOS[r.tipo]}`,
+      `Referente a: produto retirado da compra de ${data(v.data)}`,
+      ...RODAPE,
+    ].join('\n');
+  }
   const ultimo = indice === v.recebimentos.length - 1;
   // `saldoApos` é a foto do momento; vendas antigas só têm o saldo atual (válido para o último).
   const restante = r.saldoApos ?? (ultimo ? saldo(v) : undefined);
