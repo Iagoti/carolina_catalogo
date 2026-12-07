@@ -45,3 +45,6 @@ Thumbs.db
 
 # Skills de terceiros instaladas localmente
 .claude/skills/
+
+# Cache do deploy do Firebase
+.firebase/
