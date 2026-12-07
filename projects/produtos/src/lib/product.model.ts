@@ -30,6 +30,25 @@ export const precoRiscado = (p: Product): number | null =>
 
 export const CONFIG_PADRAO: LojaConfig = { categorias: [], mostrarPromocoes: true };
 
-export const TAMANHOS = ['P', 'M', 'G', 'GG', 'G1'];
+export const TAMANHOS = ['P', 'M', 'G', 'GG', 'G1', ...Array.from({ length: 11 }, (_, i) => String(36 + i))];
+
+export const totalEstoque = (e: Record<string, number>) => Object.values(e).reduce((s, n) => s + n, 0);
+
+export const CIDADES_COMPRA = ['SP', 'MG'];
+
+/**
+ * Dados internos da loja. Ficam na coleção `gestao`, que só o admin lê:
+ * nunca coloque estes campos em `Product`, que é público.
+ */
+export interface ProdutoGestao {
+  /** AAAA-MM-DD */
+  dataCompra: string;
+  /** Total (soma de `estoques`). */
+  estoque: number;
+  /** Quantidade por tamanho ("Único" quando o produto não tem tamanhos). */
+  estoques?: Record<string, number>;
+  valorCompra: number;
+  cidadeCompra: string;
+}
 
 export type ProductInput = Omit<Product, 'id'> & { id?: string };

@@ -1,13 +1,83 @@
 @use '../../shared/src/styles/theme';
 
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; margin: 0 0 1rem; }
-.form { display: grid; gap: .7rem; max-width: 560px; }
-label { display: grid; gap: .3rem; color: var(--muted); font-size: .9rem; }
-label.chk { display: flex; align-items: center; gap: .5rem; cursor: pointer; input { width: auto; } }
-.linha { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-.erro { color: var(--danger); margin: 0; }
-.tabela { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--border); }
+// ===== Padrão visual do admin (o mesmo do Início). Uso principal no celular. =====
+:root { --raio: 18px; --raio-campo: 12px; --sombra: 0 1px 2px #0000000a, 0 6px 20px #0000000d; }
+
+// Toda tela aberta pelo menu tem a mesma largura, centralizada.
+main > router-outlet + * { display: block; max-width: 980px; margin: 0 auto; }
+
+h2 { margin: 0 0 .9rem; font-size: 1.7rem; }
+h3 { margin: 0 0 .7rem; font-family: Inter, system-ui, sans-serif; font-size: 1rem; font-weight: 600; }
+a { color: var(--gold); }
 small, .muted { color: var(--muted); }
-.btn.perigo { color: var(--danger); border-color: var(--danger); }
+.erro { color: var(--danger); margin: 0; }
+
+.topo { display: flex; justify-content: space-between; align-items: center; gap: .8rem; margin-bottom: .9rem; h2, h3 { margin: 0; } }
+.voltar { display: inline-flex; align-items: center; gap: .3rem; min-height: 40px; padding: 0 .9rem; margin-bottom: .9rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font-size: .85rem; text-decoration: none; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--raio); box-shadow: var(--sombra); padding: 1.1rem; margin: 0 0 .9rem; }
+
+// ----- Botões e campos (16px evita o zoom automático do iPhone) -----
+.btn { min-height: 46px; border-radius: var(--raio-campo); }
+.btn.sm { min-height: 34px; padding: 0 .85rem; border-radius: 999px; font-size: .8rem; }
+.btn.ghost { background: var(--surface); }
+.btn.perigo { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+a.btn:not(.ghost) { color: var(--on-gold); }
+a.btn.ghost { color: var(--text); }
+
+input, select, textarea { font-size: 16px; min-height: 46px; border-radius: var(--raio-campo); }
+input[type='checkbox'] { min-height: 0; width: 20px !important; height: 20px; accent-color: var(--gold); }
+input[type='radio'] { min-height: 0; width: 20px !important; accent-color: var(--gold); }
+// iPhone: o campo de data tem largura própria e estoura a coluna sem isto.
+input[type='date'] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; text-align: left; }
+input[type='date']::-webkit-date-and-time-value { text-align: left; margin: 0; }
+
+label { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; min-width: 0; color: var(--muted); font-size: .86rem; }
+label.chk { display: flex; align-items: center; gap: .6rem; min-height: 40px; color: var(--text); font-size: .95rem; cursor: pointer; }
+
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; max-width: 600px; margin-inline: auto; }
+.form h2 { margin-bottom: .2rem; font-size: 1.5rem; }
+.form h3 { margin: .6rem 0 0; padding-top: 1rem; border-top: 1px solid var(--border); }
+.dupla { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; > * { min-width: 0; } }
+.linha { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+
+// ----- Filtro em botões lado a lado -----
+.segmentos { display: flex; gap: .25rem; padding: .25rem; margin-bottom: .9rem; background: var(--surface-2); border-radius: 14px; overflow-x: auto;
+  button { flex: 1 1 auto; min-height: 38px; padding: 0 .5rem; border: 0; border-radius: 10px; background: none; color: var(--muted); font-size: .82rem; white-space: nowrap; cursor: pointer; }
+  button.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--sombra); }
+}
+
+// ----- Etiquetas de situação -----
+.selo { display: inline-block; font-style: normal; text-transform: capitalize; white-space: nowrap; border-radius: 999px; padding: .15rem .65rem; font-size: .74rem; font-weight: 600; color: var(--text); --cor: var(--muted); background: color-mix(in srgb, var(--cor) 15%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor) 45%, transparent); }
+.selo.pendente { --cor: #c08a12; }
+.selo.pago { --cor: #2f8f49; }
+.selo.atraso { --cor: var(--danger); }
+
+.avatar { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: color-mix(in srgb, var(--gold) 18%, var(--surface)); color: var(--text); font-weight: 600; text-transform: uppercase; }
+
+// ----- Cartão escuro de destaque, como a logo -----
+.resumo-escuro { padding: 1.2rem; margin-bottom: .9rem; border-radius: 22px; color: #fff; background: radial-gradient(120% 140% at 100% 0%, #3a2e15 0%, #141414 55%, #0b0b0b 100%); box-shadow: 0 10px 28px #0000002e;
+  span { display: block; color: #d4a95a; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  strong { display: block; font-weight: 600; white-space: nowrap; }
+  .grande { font-size: clamp(1.9rem, 10vw, 2.8rem); letter-spacing: -.02em; line-height: 1.2; }
+  .sub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .9rem; padding-top: .9rem; border-top: 1px solid #ffffff1f;
+    > div + div { padding-left: 1rem; border-left: 1px solid #ffffff1f; }
+    strong { font-size: clamp(1rem, 5vw, 1.25rem); }
+  }
+}
+
+// ----- Linhas de listas -----
+.parcela { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .75rem 0; border-top: 1px solid var(--border); b { font-variant-numeric: tabular-nums; } }
+.item { display: flex; align-items: center; gap: .8rem; padding: .6rem 0; border-top: 1px solid var(--border);
+  img { width: 52px; height: 66px; object-fit: cover; border-radius: 10px; }
+  .info { flex: 1; display: grid; min-width: 0; }
+}
+.resumo { display: grid; grid-template-columns: 1fr auto; gap: .35rem; padding: .9rem 1rem; border-radius: 14px; background: var(--surface-2); b { text-align: right; font-variant-numeric: tabular-nums; } }
+
+// ----- Tabelas -----
+.tabela { overflow-x: auto; padding-block: .4rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .7rem .5rem; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+tbody tr:last-child td { border-bottom: 0; }

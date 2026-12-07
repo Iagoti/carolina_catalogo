@@ -22,28 +22,29 @@ const semAcento = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '
         <option value="">Todas as categorias</option>
         @for (c of store.categorias(); track c) { <option [value]="c" [selected]="c === store.filtroCategoria()">{{ c }}</option> }
       </select>
-      <select [value]="store.filtroStatus()" (change)="filtrar(store.filtroStatus, $event)">
-        <option value="">Todos os status</option>
-        <option value="ativos">Ativos</option>
-        <option value="inativos">Inativos</option>
-        <option value="promocao">Em promoção</option>
-      </select>
+    </div>
+
+    <div class="segmentos" role="group" aria-label="Status">
+      @for (o of [['', 'Todos'], ['ativos', 'Ativos'], ['inativos', 'Inativos'], ['promocao', 'Promoção']]; track o[0]) {
+        <button type="button" [class.on]="store.filtroStatus() === o[0]" [attr.aria-pressed]="store.filtroStatus() === o[0]" (click)="store.filtroStatus.set($any(o[0])); store.pagina.set(1)">{{ o[1] }}</button>
+      }
     </div>
 
     @if (erro() || store.erro()) { <p class="erro">{{ erro() || store.erro() }}</p> }
 
     <div class="card tabela">
       <table>
-        <thead><tr><th></th><th>Nome</th><th>Categoria</th><th>Preço</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th></th><th>Nome</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Status</th><th></th></tr></thead>
         <tbody>
           @for (p of daPagina(); track p.id) {
             <tr [class.inativo]="!p.ativo">
-              <td>@if (p.fotoUrl) { <img [src]="p.fotoUrl" alt="" loading="lazy" /> }</td>
-              <td><a [routerLink]="['/produtos', p.id]">{{ p.nome }}</a>@if (p.emPromocao) { <small> · Promoção</small> }</td>
-              <td>{{ p.categoria }}</td>
+              <td class="foto">@if (p.fotoUrl) { <img [src]="p.fotoUrl" alt="" loading="lazy" /> }</td>
+              <td class="nome"><a [routerLink]="['/produtos', p.id]">{{ p.nome }}</a>@if (p.emPromocao) { <em class="selo pendente">Promoção</em> }</td>
+              <td class="cat">{{ p.categoria }}</td>
               <td class="preco">@if (riscado(p); as antigo) { <s class="muted">{{ antigo | brl }}</s> } {{ p.preco | brl }}</td>
-              <td>{{ p.ativo ? 'Ativo' : 'Inativo' }}</td>
-              <td>
+              <td class="estoque">{{ store.gestao()[p.id]?.estoque ?? '—' }}<span class="rotulo"> em estoque</span></td>
+              <td class="status"><em class="selo" [class.pago]="p.ativo">{{ p.ativo ? 'Ativo' : 'Inativo' }}</em></td>
+              <td class="acoes">
                 <div class="linha">
                   <a class="btn ghost sm" [routerLink]="['/produtos', p.id]">Editar</a>
                   <button class="btn ghost sm" type="button" [disabled]="ocupado()" (click)="alternar(p)">{{ p.ativo ? 'Inativar' : 'Ativar' }}</button>
@@ -52,7 +53,7 @@ const semAcento = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="6" class="muted">Nenhum produto encontrado.</td></tr>
+            <tr><td colspan="7" class="muted">Nenhum produto encontrado.</td></tr>
           }
         </tbody>
       </table>
@@ -68,18 +69,32 @@ const semAcento = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '
     </div>
   `,
   styles: `
-    .topo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-    a { color: var(--gold); text-decoration: none; }
-    a.btn { color: var(--on-gold); }
-    a.btn.ghost { color: var(--text); }
-    .filtros { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .6rem; margin-bottom: 1rem; }
-    img { width: 44px; height: 56px; object-fit: cover; border-radius: 6px; display: block; }
-    .preco { white-space: nowrap; }
-    s { margin-right: .5rem; }
-    tr.inativo td:not(:last-child) { opacity: .5; }
+    .filtros { display: grid; grid-template-columns: 2fr 1fr; gap: .6rem; margin-bottom: .6rem; }
+    .nome a { color: var(--text); text-decoration: none; font-weight: 600; margin-right: .4rem; }
+    img { width: 48px; height: 60px; object-fit: cover; border-radius: 10px; display: block; }
+    .preco { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+    s { margin-right: .5rem; font-weight: 400; }
+    tr.inativo td:not(.acoes):not(.status) { opacity: .5; }
     .linha { flex-wrap: nowrap; }
     .paginas { justify-content: flex-end; }
-    @media (max-width: 760px) { .filtros { grid-template-columns: 1fr; } }
+    .rotulo { display: none; }
+    /* Celular: cada produto vira um cartão. */
+    @media (max-width: 760px) {
+      .filtros { grid-template-columns: minmax(0, 1fr); }
+      .tabela { background: none; border: 0; box-shadow: none; padding: 0; }
+      table, tbody { display: block; }
+      thead { display: none; }
+      tr { display: grid; grid-template-columns: 64px 1fr auto; column-gap: .8rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--raio); box-shadow: var(--sombra); padding: .8rem; margin-bottom: .6rem; }
+      td { display: block; border: 0; padding: .12rem 0; }
+      .foto { grid-row: 1 / span 4; } .foto img { width: 64px; height: 84px; }
+      .nome { grid-column: 2 / -1; }
+      .cat { grid-column: 2; color: var(--muted); font-size: .85rem; } .status { grid-column: 3; grid-row: 2; }
+      .preco { grid-column: 2 / -1; } .estoque { grid-column: 2 / -1; font-size: .85rem; color: var(--muted); }
+      .rotulo { display: inline; }
+      .acoes { grid-column: 1 / -1; padding-top: .7rem; margin-top: .5rem; border-top: 1px solid var(--border); }
+      .acoes .linha > * { flex: 1; }
+      td[colspan] { grid-column: 1 / -1; }
+    }
   `,
 })
 export class Produtos implements OnInit {

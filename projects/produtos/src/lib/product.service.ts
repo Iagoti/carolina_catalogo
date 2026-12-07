@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { cacheStore } from 'shared';
-import { CONFIG_PADRAO, LojaConfig, Product, ProductInput } from './product.model';
+import { CONFIG_PADRAO, LojaConfig, Product, ProductInput, ProdutoGestao } from './product.model';
 import { ProductRepository } from './product.repository';
 
 interface Snapshot { versao: number; itens: Product[]; config?: LojaConfig; }
@@ -78,14 +78,16 @@ export class ProductService {
 
   // ---- Admin (sem cache: precisa ver também os ocultos e sempre o dado atual) ----
   listarTodos = () => this.repo.listAll();
+  listarGestao = () => this.repo.listGestao();
+  lerGestao = (id: string) => this.repo.getGestao(id);
   lerConfig = () => this.repo.getConfig();
   salvarConfig = async (c: Partial<LojaConfig>) => this.invalidar(await this.repo.saveConfig(c));
   renomearCategoria = async (de: string, para: string, categorias: string[]) =>
     this.invalidar(await this.repo.renameCategory(de, para, categorias));
   /** Devolve o produto como ficou salvo, para atualizar a tela sem reler o banco. */
-  salvar = async (p: ProductInput, fotos?: string[]): Promise<Product> => {
+  salvar = async (p: ProductInput, fotos?: string[], gestao?: ProdutoGestao): Promise<Product> => {
     const dados = fotos ? { ...p, fotosRev: Date.now() } : p;
-    const id = this.invalidar(await this.repo.save(dados, fotos));
+    const id = this.invalidar(await this.repo.save(dados, fotos, gestao));
     return { ...dados, id };
   };
   fotosDoAdmin = (id: string) => this.repo.getFotos(id);

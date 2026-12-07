@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { CONFIG_PADRAO, LojaConfig, Product, ProductInput, ProductService } from 'produtos';
+import { CONFIG_PADRAO, LojaConfig, Product, ProductInput, ProductService, ProdutoGestao } from 'produtos';
 
 const ordenar = (l: string[]) => [...new Set(l)].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
@@ -11,6 +11,7 @@ export class AdminStore {
 
   readonly produtos = signal<Product[]>([]);
   readonly config = signal<LojaConfig>(CONFIG_PADRAO);
+  readonly gestao = signal<Record<string, ProdutoGestao>>({});
   readonly erro = signal('');
   /** Categorias cadastradas + as já usadas em produtos antigos. */
   readonly categorias = computed(() =>
@@ -23,8 +24,9 @@ export class AdminStore {
   readonly filtroStatus = signal<'' | 'ativos' | 'inativos' | 'promocao'>('');
   readonly pagina = signal(1);
 
-  async salvarProduto(p: ProductInput, fotos?: string[]): Promise<void> {
-    const salvo = await this.service.salvar(p, fotos);
+  async salvarProduto(p: ProductInput, fotos: string[] | undefined, gestao: ProdutoGestao): Promise<void> {
+    const salvo = await this.service.salvar(p, fotos, gestao);
+    this.gestao.update((g) => ({ ...g, [salvo.id]: gestao }));
     this.produtos.update((l) =>
       l.some((x) => x.id === salvo.id) ? l.map((x) => (x.id === salvo.id ? salvo : x)) : [salvo, ...l],
     );
@@ -46,7 +48,12 @@ export class AdminStore {
 
   async recarregar(): Promise<void> {
     try {
-      const [produtos, config] = await Promise.all([this.service.listarTodos(), this.service.lerConfig()]);
+      const [produtos, config, gestao] = await Promise.all([
+        this.service.listarTodos(),
+        this.service.lerConfig(),
+        this.service.listarGestao(),
+      ]);
+      this.gestao.set(gestao);
       this.produtos.set(produtos);
       this.config.set(config);
       this.erro.set('');

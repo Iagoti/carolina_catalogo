@@ -12,10 +12,16 @@ export interface OpcoesCompressao {
   bytesMaximos?: number;
 }
 
-function toBlob(canvas: HTMLCanvasElement, q: number): Promise<Blob> {
+function exportar(canvas: HTMLCanvasElement, tipo: string, q: number): Promise<Blob> {
   return new Promise((res, rej) =>
-    canvas.toBlob((b) => (b ? res(b) : rej(new Error('Falha ao comprimir a imagem'))), 'image/webp', q),
+    canvas.toBlob((b) => (b ? res(b) : rej(new Error('Falha ao comprimir a imagem'))), tipo, q),
   );
+}
+
+/** WebP quando o navegador suporta; no Safari/iPhone (que devolveria PNG), JPEG. */
+async function toBlob(canvas: HTMLCanvasElement, q: number): Promise<Blob> {
+  const webp = await exportar(canvas, 'image/webp', q);
+  return webp.type === 'image/webp' ? webp : exportar(canvas, 'image/jpeg', q);
 }
 
 function toDataUrl(blob: Blob): Promise<string> {

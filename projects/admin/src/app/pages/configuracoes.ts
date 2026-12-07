@@ -4,8 +4,9 @@ import { AdminStore } from '../admin-store';
 @Component({
   selector: 'app-configuracoes',
   template: `
+    <h2>Ajustes</h2>
     <div class="card form">
-      <h2>Catálogo</h2>
+      <h3 class="semlinha">Catálogo</h3>
       <label class="chk">
         <input type="checkbox" [checked]="store.config().mostrarPromocoes" [disabled]="ocupado()" (change)="alternar($event)" />
         Mostrar a seção "Promoções" no catálogo
@@ -13,6 +14,10 @@ import { AdminStore } from '../admin-store';
       <small>{{ emPromocao() }} produto(s) visível(is) em promoção. Com a seção desligada, o selo continua nos cards.</small>
       @if (erro() || store.erro()) { <p class="erro">{{ erro() || store.erro() }}</p> }
     </div>
+  `,
+  styles: `
+    h2 { max-width: 600px; margin-inline: auto; }
+    .semlinha { margin: 0; padding: 0; border: 0; }
   `,
 })
 export class Configuracoes implements OnInit {

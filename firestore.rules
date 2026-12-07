@@ -18,6 +18,13 @@ service cloud.firestore {
       allow read: if true;
       allow write: if admin();
     }
+    // Custo, estoque e compra: somente o admin lê e escreve.
+    match /gestao/{id} {
+      allow read, write: if admin();
+    }
+    match /vendas/{id} {
+      allow read, write: if admin();
+    }
     match /meta/{id} {
       allow read: if true;
       allow write: if admin();

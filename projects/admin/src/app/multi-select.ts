@@ -25,10 +25,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, input, model, s
   `,
   styles: `
     :host { display: block; position: relative; }
-    .campo { width: 100%; display: flex; justify-content: space-between; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; cursor: pointer; text-align: left; color: var(--text); }
+    .campo { width: 100%; display: flex; justify-content: space-between; background: var(--surface); border: 1px solid var(--border); border-radius: var(--raio-campo); min-height: 46px; padding: .6rem .8rem; cursor: pointer; text-align: left; color: var(--text); }
     .vazio { color: var(--muted); }
-    .lista { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: .4rem; box-shadow: 0 8px 24px #0006; }
-    label { padding: .4rem .5rem; color: var(--text); }
+    .lista { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: .4rem; box-shadow: 0 8px 24px #0006; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+    label { padding: .7rem .5rem; color: var(--text); font-size: 1rem; }
   `,
 })
 export class MultiSelect {

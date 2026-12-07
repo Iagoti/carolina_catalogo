@@ -6,8 +6,9 @@ import { AdminStore } from '../admin-store';
   selector: 'app-categorias',
   imports: [FormsModule],
   template: `
+    <h2>Categorias</h2>
     <form class="card form" (ngSubmit)="salvar()">
-      <h2>{{ editando() ? 'Renomear categoria' : 'Nova categoria' }}</h2>
+      <h3 class="semlinha">{{ editando() ? 'Renomear categoria' : 'Nova categoria' }}</h3>
       <label>Nome <input name="nome" [(ngModel)]="nome" required maxlength="40" /></label>
       @if (erro() || store.erro()) { <p class="erro">{{ erro() || store.erro() }}</p> }
       <div class="linha">
@@ -24,11 +25,11 @@ import { AdminStore } from '../admin-store';
             <tr>
               <td>{{ c }}</td>
               <td>{{ usos(c) }}</td>
-              <td class="linha">
+              <td><div class="linha acoes">
                 <button class="btn ghost sm" type="button" (click)="editar(c)">Renomear</button>
                 <button class="btn ghost sm" type="button" [disabled]="usos(c) > 0 || ocupado()"
                         [title]="usos(c) ? 'Há produtos nesta categoria' : ''" (click)="excluir(c)">Excluir</button>
-              </td>
+              </div></td>
             </tr>
           } @empty {
             <tr><td colspan="3" class="muted">Nenhuma categoria cadastrada.</td></tr>
@@ -36,6 +37,12 @@ import { AdminStore } from '../admin-store';
         </tbody>
       </table>
     </div>
+  `,
+  styles: `
+    .form, .tabela { max-width: 600px; margin-inline: auto; }
+    h2 { max-width: 600px; margin-inline: auto; }
+    .semlinha { margin: 0; padding: 0; border: 0; }
+    .acoes { justify-content: flex-end; flex-wrap: nowrap; }
   `,
 })
 export class Categorias implements OnInit {

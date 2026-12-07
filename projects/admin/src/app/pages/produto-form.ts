@@ -1,41 +1,56 @@
 import { Component, inject, input as entrada, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Product, ProductService, TAMANHOS } from 'produtos';
+import { CIDADES_COMPRA, Product, ProductService, TAMANHOS, totalEstoque } from 'produtos';
 import { comprimirImagem } from 'shared';
 import { AdminStore } from '../admin-store';
 import { MultiSelect } from '../multi-select';
 
+/** Data local no formato do <input type="date">. */
+const hoje = () => new Date().toLocaleDateString('sv-SE');
+
 const vazio = () => ({
-  id: '', nome: '', categoria: '', preco: 0, precoAntigo: 0, tamanhos: [] as string[], descricao: '',
+  id: '', nome: '', categoria: '', tamanhos: [] as string[], descricao: '',
   fotoUrl: '', ativo: true, destaque: false, emPromocao: false, fotosRev: 0,
+});
+
+/** Campos do formulário que não são gravados com esses nomes no produto público. */
+const vazioValores = () => ({
+  dataCompra: hoje(),
+  valorCompra: null as number | null,
+  valorVenda: null as number | null,
+  valorPromocao: null as number | null,
+  cidadeCompra: '',
 });
 
 @Component({
   selector: 'app-produto-form',
   imports: [FormsModule, RouterLink, MultiSelect],
   template: `
-    <p><a routerLink="/produtos">← Voltar para a lista</a></p>
+    <a class="voltar" routerLink="/produtos">← Produtos</a>
     @if (store.erro()) { <p class="erro">{{ store.erro() }}</p> }
     @if (naoEncontrado()) { <p class="erro">Produto não encontrado.</p> }
 
     <form class="card form" (ngSubmit)="salvar()">
       <h2>{{ id() ? 'Editar produto' : 'Novo produto' }}</h2>
-      <label>Fotos (até {{ maxFotos }}; a primeira é a capa)
+      <label>Imagem (até {{ maxFotos }} fotos; a primeira é a capa)
         <input type="file" accept="image/*" multiple (change)="escolherFotos($event)" />
       </label>
       @if (info()) { <small>{{ info() }}</small> }
-      <div class="fotos">
-        @for (ft of fotos(); track $index) {
-          <figure>
-            <img [src]="ft" alt="Foto" />
-            <div class="linha">
-              @if ($index > 0) { <button class="btn ghost sm" type="button" (click)="capa($index)">Capa</button> }
-              <button class="btn ghost sm" type="button" (click)="tirarFoto($index)">Remover</button>
-            </div>
-          </figure>
-        }
-      </div>
+      @if (fotos().length) {
+        <div class="fotos">
+          @for (ft of fotos(); track $index) {
+            <figure>
+              <img [src]="ft" alt="Foto" />
+              <div class="linha">
+                @if ($index > 0) { <button class="btn ghost sm" type="button" (click)="capa($index)">Capa</button> }
+                <button class="btn ghost sm" type="button" (click)="tirarFoto($index)">Remover</button>
+              </div>
+            </figure>
+          }
+        </div>
+      }
+
       <label>Nome <input name="nome" [(ngModel)]="f.nome" required /></label>
       <label>Categoria
         <select name="categoria" [(ngModel)]="f.categoria" required>
@@ -44,22 +59,52 @@ const vazio = () => ({
         </select>
       </label>
       @if (!store.categorias().length) { <small>Nenhuma categoria. <a routerLink="/categorias">Cadastrar categoria</a></small> }
-      <label class="chk">
-        <input type="checkbox" name="emPromocao" [ngModel]="f.emPromocao" (ngModelChange)="marcarPromocao($event)" /> Em promoção
-      </label>
-      @if (f.emPromocao) {
-        <label>Preço antigo (R$) <input name="precoAntigo" type="number" step="0.01" min="0" [(ngModel)]="f.precoAntigo" required /></label>
-      }
-      <label>{{ f.emPromocao ? 'Preço atual (R$)' : 'Preço (R$)' }} <input name="preco" type="number" step="0.01" min="0" [(ngModel)]="f.preco" required /></label>
-      <div>
-        <small>Tamanhos</small>
+      <div class="campo">
+        <span>Tamanho</span>
         <app-multi-select [opcoes]="opcoesTamanho()" [(valor)]="f.tamanhos" placeholder="Selecione um ou mais" />
       </div>
+
+      <h3>Compra</h3>
+      <div class="dupla">
+        <label>Data da compra <input name="dataCompra" type="date" [(ngModel)]="v.dataCompra" /></label>
+        <label>Cidade da compra
+          <select name="cidadeCompra" [(ngModel)]="v.cidadeCompra">
+            <option value="">Selecione</option>
+            @for (c of cidades; track c) { <option [value]="c">{{ c }}</option> }
+          </select>
+        </label>
+        <label>Valor de compra (R$)
+          <input name="valorCompra" type="number" inputmode="decimal" step="0.01" min="0" [(ngModel)]="v.valorCompra" />
+        </label>
+      </div>
+
+      <div class="campo">
+        <span>Estoque por tamanho (total: {{ total() }})</span>
+        @if (anterior !== null) { <small>Antes havia {{ anterior }} no total. Distribua entre os tamanhos.</small> }
+        <div class="estoques">
+          @for (t of chaves(); track t) {
+            <label>{{ t }}
+              <input [name]="'estoque-' + t" type="number" inputmode="numeric" step="1" min="0" [(ngModel)]="estoques[t]" placeholder="0" />
+            </label>
+          }
+        </div>
+      </div>
+
+      <h3>Venda</h3>
+      <label>Valor de venda (R$)
+        <input name="valorVenda" type="number" inputmode="decimal" step="0.01" min="0" [(ngModel)]="v.valorVenda" required />
+      </label>
+      <label class="chk"><input type="checkbox" name="emPromocao" [(ngModel)]="f.emPromocao" /> Em promoção</label>
+      @if (f.emPromocao) {
+        <label>Valor promoção (R$)
+          <input name="valorPromocao" type="number" inputmode="decimal" step="0.01" min="0" [(ngModel)]="v.valorPromocao" required />
+        </label>
+      }
       <label class="chk"><input type="checkbox" name="destaque" [(ngModel)]="f.destaque" /> Mostrar no carrossel de destaques</label>
       <label>Descrição <textarea name="descricao" rows="3" [(ngModel)]="f.descricao"></textarea></label>
 
       @if (erro()) { <p class="erro">{{ erro() }}</p> }
-      <div class="linha">
+      <div class="linha barra">
         <button class="btn" type="submit" [disabled]="ocupado() || naoEncontrado()">{{ ocupado() ? 'Aguarde…' : 'Salvar' }}</button>
         <a class="btn ghost" routerLink="/produtos">Cancelar</a>
         @if (f.id) {
@@ -73,9 +118,17 @@ const vazio = () => ({
   styles: `
     .fotos { display: flex; gap: .6rem; flex-wrap: wrap; }
     figure { margin: 0; display: grid; gap: .3rem; }
-    figure img { width: 110px; height: 110px; object-fit: cover; border-radius: 8px; }
-    a { color: var(--gold); }
-    a.btn { color: var(--text); text-decoration: none; }
+    figure img { width: 110px; height: 110px; object-fit: cover; border-radius: 12px; }
+    .campo { display: grid; gap: .35rem; color: var(--muted); font-size: .86rem; }
+    .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; align-items: end; }
+    .dupla > * { min-width: 0; }
+    .estoques { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: .5rem; }
+    /* Celular: botão Salvar sempre visível, acima do menu inferior. */
+    @media (max-width: 760px) {
+      .dupla { grid-template-columns: minmax(0, 1fr); }
+      .barra { position: sticky; bottom: calc(4.2rem + env(safe-area-inset-bottom)); background: var(--surface); padding: .6rem 0; z-index: 10; }
+      .barra > * { flex: 1; }
+    }
   `,
 })
 export class ProdutoForm implements OnInit {
@@ -87,6 +140,11 @@ export class ProdutoForm implements OnInit {
   protected readonly store = inject(AdminStore);
 
   protected f = vazio();
+  protected v = vazioValores();
+  protected estoques: Record<string, number | null> = {};
+  /** Estoque antigo (sem divisão por tamanho), só para orientar a distribuição. */
+  protected anterior: number | null = null;
+  protected readonly cidades = CIDADES_COMPRA;
   protected readonly erro = signal('');
   protected readonly info = signal('');
   protected readonly ocupado = signal(false);
@@ -109,11 +167,16 @@ export class ProdutoForm implements OnInit {
     return [...new Set([...TAMANHOS, ...this.f.tamanhos])];
   }
 
-  /** Ao marcar, o preço atual vira o "antigo"; ao desmarcar, o antigo volta a valer. */
-  protected marcarPromocao(marcado: boolean): void {
-    this.f.emPromocao = marcado;
-    if (marcado) this.f.precoAntigo = this.f.preco;
-    else if (this.f.precoAntigo) this.f.preco = this.f.precoAntigo;
+  protected chaves(): string[] {
+    return this.f.tamanhos.length ? this.f.tamanhos : ['Único'];
+  }
+
+  private quantidades(): Record<string, number> {
+    return Object.fromEntries(this.chaves().map((t) => [t, Number(this.estoques[t] ?? 0)]));
+  }
+
+  protected total(): number {
+    return totalEstoque(this.quantidades());
   }
 
   protected async escolherFotos(ev: Event): Promise<void> {
@@ -151,8 +214,17 @@ export class ProdutoForm implements OnInit {
   protected async salvar(): Promise<void> {
     if (!this.fotos().length) { this.erro.set('Escolha ao menos uma foto.'); return; }
     if (!this.f.categoria) { this.erro.set('Escolha uma categoria.'); return; }
-    if (this.f.emPromocao && !(Number(this.f.precoAntigo) > Number(this.f.preco))) {
-      this.erro.set('Na promoção, o preço antigo precisa ser maior que o preço atual.');
+    if (!this.f.nome.trim()) { this.erro.set('Informe o nome.'); return; }
+    const venda = Number(this.v.valorVenda);
+    const promo = Number(this.v.valorPromocao);
+    if (!(venda > 0)) { this.erro.set('Informe o valor de venda.'); return; }
+    if (this.f.emPromocao && !(promo > 0 && promo < venda)) {
+      this.erro.set('O valor promoção precisa ser maior que zero e menor que o valor de venda.');
+      return;
+    }
+    const estoques = this.quantidades();
+    if (Object.values(estoques).some((n) => !Number.isInteger(n) || n < 0)) {
+      this.erro.set('O estoque precisa ser um número inteiro.');
       return;
     }
     await this.executar(async () => {
@@ -168,10 +240,18 @@ export class ProdutoForm implements OnInit {
           ...resto,
           fotoUrl,
           id: id || undefined,
-          preco: Number(resto.preco),
-          precoAntigo: resto.emPromocao ? Number(resto.precoAntigo) : 0,
+          // No catálogo: `preco` é o que se paga; `precoAntigo` aparece riscado.
+          preco: resto.emPromocao ? promo : venda,
+          precoAntigo: resto.emPromocao ? venda : 0,
         },
         this.fotosAlteradas ? this.fotos() : undefined,
+        {
+          dataCompra: this.v.dataCompra,
+          estoque: totalEstoque(estoques),
+          estoques,
+          valorCompra: Number(this.v.valorCompra ?? 0),
+          cidadeCompra: this.v.cidadeCompra,
+        },
       );
       await this.router.navigate(['/produtos']);
     });
@@ -194,7 +274,29 @@ export class ProdutoForm implements OnInit {
   }
 
   private async editar(p: Product): Promise<void> {
-    this.f = { ...vazio(), ...p, tamanhos: [...p.tamanhos] };
+    const { preco, precoAntigo, ...dados } = p;
+    this.f = { ...vazio(), ...dados, tamanhos: [...p.tamanhos] };
+    // Lê o estoque atual do banco: uma venda em outro aparelho pode tê-lo mudado.
+    this.ocupado.set(true);
+    let g;
+    try {
+      g = await this.service.lerGestao(p.id);
+    } catch (e) {
+      console.error(e);
+      this.erro.set('Não foi possível ler o estoque atual. Recarregue antes de salvar.');
+      return;
+    }
+    this.estoques = { ...g?.estoques };
+    this.anterior = g && !g.estoques && g.estoque ? g.estoque : null;
+    this.ocupado.set(false);
+    const comAntigo = !!p.emPromocao && !!precoAntigo;
+    this.v = {
+      dataCompra: g?.dataCompra ?? '',
+      valorCompra: g?.valorCompra || null,
+      cidadeCompra: g?.cidadeCompra ?? '',
+      valorVenda: comAntigo ? precoAntigo! : preco,
+      valorPromocao: comAntigo ? preco : null,
+    };
     this.fotos.set(p.fotoUrl ? [p.fotoUrl] : []);
     if (!p.fotosRev) return;
     // Evita salvar só a miniatura se o usuário mexer nas fotos antes de elas chegarem.

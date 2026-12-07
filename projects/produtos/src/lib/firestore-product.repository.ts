@@ -3,7 +3,7 @@ import {
   collection, doc, getDoc, getDocs, getFirestore, increment, query, where, writeBatch,
 } from 'firebase/firestore';
 import { firebaseApp } from './firebase';
-import { CONFIG_PADRAO, LojaConfig, Product, ProductInput } from './product.model';
+import { CONFIG_PADRAO, LojaConfig, Product, ProductInput, ProdutoGestao } from './product.model';
 import { ProductRepository } from './product.repository';
 
 @Injectable()
@@ -54,7 +54,16 @@ export class FirestoreProductRepository extends ProductRepository {
     return (s.data()?.['fotos'] as string[] | undefined) ?? [];
   }
 
-  override async save(p: ProductInput, fotos?: string[]): Promise<string> {
+  override async listGestao(): Promise<Record<string, ProdutoGestao>> {
+    const s = await getDocs(collection(this.db, 'gestao'));
+    return Object.fromEntries(s.docs.map((d) => [d.id, d.data() as ProdutoGestao]));
+  }
+
+  override async getGestao(id: string): Promise<ProdutoGestao | undefined> {
+    return (await getDoc(doc(this.db, 'gestao', id))).data() as ProdutoGestao | undefined;
+  }
+
+  override async save(p: ProductInput, fotos?: string[], gestao?: ProdutoGestao): Promise<string> {
     const ref = p.id ? doc(this.col, p.id) : doc(this.col);
     const { id: _id, ...data } = p;
     const batch = writeBatch(this.db);
@@ -62,6 +71,7 @@ export class FirestoreProductRepository extends ProductRepository {
       batch.set(doc(this.db, 'imagens', ref.id), { fotos });
     }
     batch.set(ref, data);
+    if (gestao) batch.set(doc(this.db, 'gestao', ref.id), gestao);
     batch.set(this.meta, { versao: increment(1) }, { merge: true });
     await batch.commit();
     return ref.id;
@@ -78,6 +88,7 @@ export class FirestoreProductRepository extends ProductRepository {
     const batch = writeBatch(this.db);
     batch.delete(doc(this.col, id));
     batch.delete(doc(this.db, 'imagens', id));
+    batch.delete(doc(this.db, 'gestao', id));
     batch.set(this.meta, { versao: increment(1) }, { merge: true });
     await batch.commit();
   }
