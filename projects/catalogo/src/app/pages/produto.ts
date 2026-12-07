@@ -2,12 +2,12 @@ import { ChangeDetectionStrategy, Component, effect, inject, input, signal } fro
 import { RouterLink } from '@angular/router';
 import { CartService, linkWhatsApp } from 'carrinho';
 import { Product, ProductService, precoRiscado } from 'produtos';
-import { BrlPipe, LOJA_NOME } from 'shared';
+import { BrlPipe, LOJA_NOME, SeloPromo } from 'shared';
 import { CartUi } from '../cart-ui';
 
 @Component({
   selector: 'app-produto',
-  imports: [RouterLink, BrlPipe],
+  imports: [RouterLink, BrlPipe, SeloPromo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="container topo">
@@ -21,6 +21,7 @@ import { CartUi } from '../cart-ui';
       <main class="container grid">
         <section>
           <div class="galeria">
+            @if (prod.emPromocao) { <car-selo-promo /> }
             @if (fotos()[idx()]; as foto) {
               <img [src]="foto" [alt]="prod.nome" (click)="zoom.set(true)" />
             }
@@ -44,7 +45,6 @@ import { CartUi } from '../cart-ui';
 
         <section class="dados">
           <small class="cat">{{ prod.categoria }}</small>
-          @if (prod.emPromocao) { <span class="selo">Promoção</span> }
           <h1>{{ prod.nome }}</h1>
 
           @if (riscado(prod); as antigo) {
@@ -112,7 +112,7 @@ import { CartUi } from '../cart-ui';
     .mini button.on { border-color: var(--gold); }
     .mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
     .dica { text-align: center; color: var(--muted); }
-    .selo { margin-left: .6rem; background: var(--danger); color: #fff; border-radius: 999px; padding: .2rem .7rem; font-size: .75rem; font-weight: 700; }
+    car-selo-promo { position: absolute; top: .4rem; right: .4rem; z-index: 1; width: 150px; }
     .cat { color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
     h1 { font-size: 2.4rem; margin: .3rem 0 1rem; line-height: 1.1; }
     .rot { color: var(--muted); margin: 0; }

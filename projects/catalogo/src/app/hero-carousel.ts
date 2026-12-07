@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Product, precoRiscado } from 'produtos';
-import { BrlPipe } from 'shared';
+import { BrlPipe, SeloPromo } from 'shared';
 
 @Component({
   selector: 'app-hero-carousel',
-  imports: [BrlPipe],
+  imports: [BrlPipe, SeloPromo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (atual(); as p) {
@@ -15,10 +15,11 @@ import { BrlPipe } from 'shared';
         </div>
         <div class="corpo">
           <div class="foto" (click)="ver(p)">
+            @if (p.emPromocao) { <car-selo-promo /> }
             @if (p.fotoUrl) { <img [src]="p.fotoUrl" [alt]="p.nome" /> }
           </div>
           <div class="texto">
-            <small>{{ p.categoria }}@if (p.emPromocao) { · Em promoção }</small>
+            <small>{{ p.categoria }}</small>
             <h3>{{ p.nome }}</h3>
             @if (p.tamanhos.length) { <p class="tam">{{ p.tamanhos.join(' · ') }}</p> }
             <p class="preco">
@@ -46,7 +47,8 @@ import { BrlPipe } from 'shared';
     .hero { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 1.5rem; margin: 1.2rem 0; }
     h2 { margin: 0 0 1rem; font-size: 2rem; } h2 span { color: var(--gold); }
     .corpo { display: grid; grid-template-columns: 1.2fr 1fr; gap: 2rem; align-items: center; }
-    .foto { aspect-ratio: 16/10; border-radius: 16px; background: var(--surface-2); overflow: hidden; cursor: pointer; }
+    .foto car-selo-promo { position: absolute; top: .3rem; right: .3rem; z-index: 1; width: clamp(100px, 32%, 160px); }
+    .foto { position: relative; aspect-ratio: 16/10; border-radius: 16px; background: var(--surface-2); overflow: hidden; cursor: pointer; }
     img { width: 100%; height: 100%; object-fit: cover; display: block; }
     small { color: var(--gold); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
     h3 { font-size: 2.2rem; margin: .3rem 0; line-height: 1.1; }
