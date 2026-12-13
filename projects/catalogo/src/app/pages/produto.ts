@@ -174,6 +174,7 @@ export class ProdutoPage {
       this.tamanho.set(null);
       this.service.porId(id).then(async (prod) => {
         this.p.set(prod);
+        if (prod?.tamanhos.length === 1) this.tamanho.set(prod.tamanhos[0]); // só uma opção: já vem escolhida
         this.carregado.set(true);
         if (!prod) return;
         this.fotos.set(prod.fotoUrl ? [prod.fotoUrl] : []); // miniatura aparece já

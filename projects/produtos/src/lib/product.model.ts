@@ -30,7 +30,7 @@ export const precoRiscado = (p: Product): number | null =>
 
 export const CONFIG_PADRAO: LojaConfig = { categorias: [], mostrarPromocoes: true };
 
-export const TAMANHOS = ['P', 'M', 'G', 'GG', 'G1', ...Array.from({ length: 11 }, (_, i) => String(36 + i))];
+export const TAMANHOS = ['P', 'M', 'G', 'GG', 'G1', 'G2', ...Array.from({ length: 9 }, (_, i) => String(34 + i * 2)), 'Único'];
 
 export const totalEstoque = (e: Record<string, number>) => Object.values(e).reduce((s, n) => s + n, 0);
 
