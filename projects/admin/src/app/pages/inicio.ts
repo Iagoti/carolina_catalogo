@@ -52,6 +52,33 @@ import { hojeISO } from '../vendas/venda.model';
         <p class="aviso"><span aria-hidden="true">⚠</span> {{ numeros().semCusto }} peça(s) vendida(s) sem valor de compra cadastrado: o lucro está maior que o real.</p>
       }
 
+      <h3 class="secao">Estoque <small>produtos cadastrados</small></h3>
+      <div class="indicadores">
+        <div class="indicador">
+          <span class="rotulo"><i class="ponto ouro"></i>Produtos cadastrados</span>
+          <strong>{{ patrimonio().produtos }}</strong>
+          <span class="apoio">{{ patrimonio().pecas }} peça(s) em estoque</span>
+        </div>
+        <div class="indicador">
+          <span class="rotulo"><i class="ponto ouro"></i>Valor de compra</span>
+          <strong>{{ patrimonio().compra | reais }}</strong>
+          <span class="apoio">do estoque atual</span>
+        </div>
+        <div class="indicador">
+          <span class="rotulo"><i class="ponto ouro"></i>Valor de venda</span>
+          <strong>{{ patrimonio().venda | reais }}</strong>
+          <span class="apoio">se vender tudo</span>
+        </div>
+        <div class="indicador">
+          <span class="rotulo"><i class="ponto ouro"></i>Lucro previsto</span>
+          <strong [class.negativo]="patrimonio().venda - patrimonio().compra < 0">{{ patrimonio().venda - patrimonio().compra | reais }}</strong>
+          <span class="apoio">venda menos compra</span>
+        </div>
+      </div>
+      @if (patrimonio().semCusto) {
+        <p class="aviso"><span aria-hidden="true">⚠</span> {{ patrimonio().semCusto }} produto(s) com estoque sem valor de compra cadastrado: o lucro previsto está maior que o real.</p>
+      }
+
       <h3 class="secao">A receber <small>situação de hoje</small></h3>
       <div class="indicadores">
         <div class="indicador">
@@ -176,6 +203,7 @@ import { hojeISO } from '../vendas/venda.model';
     .indicador { display: grid; gap: .3rem; align-content: start; padding: .95rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--raio); box-shadow: var(--sombra); }
     .indicador .rotulo { display: flex; align-items: center; gap: .4rem; color: var(--muted); font-size: .82rem; }
     .indicador strong { font-size: clamp(1.1rem, 5.4vw, 1.6rem); font-weight: 600; overflow-wrap: anywhere; }
+    .indicador strong.negativo { color: var(--danger); }
     .indicador.alerta { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
     .ponto { width: 8px; height: 8px; border-radius: 50%; }
     .ponto.ouro { background: var(--gold); }
@@ -224,6 +252,22 @@ export class Inicio implements OnInit {
     return resultado(this.vendas.vendas(), intervalo(this.periodo(), this.hoje), (i) =>
       Math.round((gestao[i.produtoId]?.valorCompra ?? 0) * 100),
     );
+  });
+  /** Estoque atual valorizado (em centavos): quanto custou e quanto rende se vender tudo. */
+  protected readonly patrimonio = computed(() => {
+    const gestao = this.admin.gestao();
+    const produtos = this.admin.produtos();
+    let pecas = 0, compra = 0, venda = 0, semCusto = 0;
+    for (const p of produtos) {
+      const g = gestao[p.id];
+      const qtd = Object.values(g?.estoques ?? {}).reduce((s, n) => s + Math.max(0, n), 0);
+      const custo = Math.round((g?.valorCompra ?? 0) * 100);
+      pecas += qtd;
+      compra += custo * qtd;
+      venda += Math.round(p.preco * 100) * qtd;
+      if (qtd && !custo) semCusto++;
+    }
+    return { produtos: produtos.length, pecas, compra, venda, semCusto };
   });
   protected readonly contas = computed(() => carteira(this.vendas.vendas(), this.hoje));
 
