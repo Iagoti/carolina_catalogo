@@ -38,7 +38,6 @@ import { HeroCarousel } from '../hero-carousel';
       <div class="titulo">
         <div>
           <h2>{{ f.categoria() || 'Todos os produtos' }}</h2>
-          <p>{{ visiveis().length }} {{ visiveis().length === 1 ? 'produto' : 'produtos' }}</p>
         </div>
         <select aria-label="Ordenar por" [value]="f.ordem()" (change)="f.ordem.set($any($event.target).value)">
           <option value="catalogo">Ordem do catálogo</option>

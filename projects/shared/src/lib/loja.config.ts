@@ -10,7 +10,7 @@ export const FIREBASE_CONFIG = {
 };
 
 /** Número do WhatsApp da loja: apenas dígitos, com DDI+DDD. Ex.: 5511999999999 */
-export const WHATSAPP_NUMERO = '77988728483';
+export const WHATSAPP_NUMERO = '77988792330';
 
 /** Nome da loja usado na mensagem do WhatsApp. */
 export const LOJA_NOME = 'Carolina';
